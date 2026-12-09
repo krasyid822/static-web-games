@@ -9,7 +9,7 @@ import {
   formatCardLabel,
 } from './config.js';
 import { getColorLabel, t } from './i18n.js';
-import { getCardRestPose, attachCardDragPhysics, clearActiveCardDrag } from './physics.js';
+import { getCardRestPose, attachCardDragPhysics, clearActiveCardDrag } from './physics.js?v=18';
 
 export function showScreen(screenId) {
   document.querySelectorAll('.screen').forEach((el) => {

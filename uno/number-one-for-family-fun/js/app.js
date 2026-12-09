@@ -13,13 +13,13 @@ import {
   attachDrawPileDragPhysics,
   getCardRestPose,
   setCardRestPose,
-} from './physics.js';
+} from './physics.js?v=18';
 import { SoundManager, MicUnoDetector } from './audio.js';
 import { UnoEngine, validatePackConfig } from './engine.js';
 import { BotAI } from './bot.js';
 import { WebRTCManager } from './webrtc.js';
 import { renderQRCode, isScannerSupported, startQRScanner } from './qr.js';
-import { showScreen, renderRulesTab, renderDealerDraws, renderGameTable } from './ui.js';
+import { showScreen, renderRulesTab, renderDealerDraws, renderGameTable } from './ui.js?v=18';
 
 const sound = new SoundManager();
 const SESSION_STORAGE_KEY = 'uno_active_session_v1';
