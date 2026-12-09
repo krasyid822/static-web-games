@@ -9,7 +9,7 @@ export class SoundManager {
   constructor() {
     this.ctx = null;
     this.muted = false;
-    this.volume = 0.65;
+    this.volume = 1;
     this._loadPrefs();
   }
 

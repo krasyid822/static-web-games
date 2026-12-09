@@ -11,7 +11,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="assets/icons/icon.svg" />
   <link rel="apple-touch-icon" href="assets/icons/icon.svg" />
-  <link rel="stylesheet" href="css/styles.css?v=16" />
+  <link rel="stylesheet" href="css/styles.css?v=18" />
 </head>
 <body>
   <!-- =====================================================================
@@ -42,7 +42,7 @@
       </div>
       <div class="mode-cards">
         <div class="mode-card">
-          <h3 data-i18n="mode.botTitle">Lawan Komputer (Bot)</h3>
+          <h3 data-i18n="mode.botTitle">Lawan Komputer</h3>
           <p data-i18n="mode.botDesc">Main sendiri tanpa internet. Atur 2–10 pemain, tingkat kesulitan Bot, variasi permainan, dan paket kartu.</p>
           <button id="btn-mode-bot" class="btn btn-primary" data-i18n="mode.botBtn">Atur Permainan Luring</button>
         </div>
@@ -138,86 +138,90 @@
         <button id="btn-mp-leave" class="btn btn-ghost btn-sm" data-i18n="mp.leave">Keluar</button>
       </div>
 
-      <div class="form-grid" style="margin-bottom: 16px;">
-        <div class="field">
-          <label for="mp-name" data-i18n="mp.name">Nama Tampilan Anda</label>
-          <input id="mp-name" type="text" value="Player" maxlength="16" />
-        </div>
-        <div class="field">
-          <label data-i18n="mp.connMode">Cara Terhubung</label>
-          <div style="display: flex; gap: 8px;">
-            <button id="btn-mp-host" class="btn btn-primary btn-sm" data-i18n="mp.createRoom">Buat Ruang</button>
-            <button id="btn-mp-join-view" class="btn btn-secondary btn-sm" data-i18n="mp.joinRoom">Gabung Ruang</button>
-            <button id="btn-mp-bt" class="btn btn-ghost btn-sm" data-i18n-title="mp.btTitle" title="Bluetooth Web (Eksperimental)">Bluetooth</button>
+      <div id="mp-step-entry">
+        <div class="form-grid" style="margin-bottom: 16px;">
+          <div class="field">
+            <label for="mp-name" data-i18n="mp.name">Nama Tampilan Anda</label>
+            <input id="mp-name" type="text" value="Player" maxlength="16" />
+          </div>
+          <div class="field">
+            <label data-i18n="mp.connMode">Cara Terhubung</label>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <button id="btn-mp-host" class="btn btn-primary btn-sm" data-i18n="mp.createRoom">Buat Ruang</button>
+              <button id="btn-mp-join-view" class="btn btn-secondary btn-sm" data-i18n="mp.joinRoom">Gabung Ruang</button>
+              <button id="btn-mp-bt" class="btn btn-ghost btn-sm" data-i18n-title="mp.btTitle" title="Bluetooth Web (Eksperimental)">Bluetooth</button>
+            </div>
           </div>
         </div>
       </div>
 
-      <div id="mp-host-panel" class="hidden" style="margin-bottom: 16px;">
-        <p style="margin: 0 0 8px; color: var(--text-muted); font-size: 0.9rem;">
+      <div id="mp-step-host-pair" class="hidden" style="text-align: center;">
+        <p style="margin: 0 0 10px; color: var(--text-muted); font-size: 0.92rem;">
           Bagikan Kode Ruang atau QR ini ke teman Anda:
         </p>
-        <div class="mp-action-row" style="margin-bottom: 10px; align-items: center;">
-          <div id="mp-room-code" style="font-size: 1.5rem; font-weight: 800; letter-spacing: 0.08em; padding: 6px 14px; border-radius: 10px; background: rgba(255,255,255,0.08); border: 1px solid var(--border); color: var(--focus-ring);">----</div>
-          <button id="btn-mp-copy-code" class="btn btn-ghost btn-sm" data-i18n="mp.copyOffer">Salin Kode</button>
-          <button id="btn-mp-share-room" class="btn btn-primary btn-sm" data-i18n="mp.shareLink">Bagikan Link</button>
+        <div class="mp-action-row" style="justify-content: center; align-items: center; margin-bottom: 14px;">
+          <div id="mp-room-code" style="font-size: 1.65rem; font-weight: 800; letter-spacing: 0.08em; padding: 8px 16px; border-radius: 10px; background: rgba(255,255,255,0.08); border: 1px solid var(--border); color: var(--focus-ring);">----</div>
+          <button id="btn-mp-copy-code" class="btn btn-ghost btn-sm" type="button" aria-label="Salin Kode" title="Salin Kode">📋</button>
+          <button id="btn-mp-share-room" class="btn btn-primary btn-sm" type="button" aria-label="Bagikan Link" title="Bagikan Link">🔗</button>
         </div>
-        <div id="mp-offer-qr-wrap" class="qr-box hidden" style="margin-bottom: 10px;">
-          <canvas id="mp-offer-qr"></canvas>
+        <div id="mp-offer-qr-wrap" class="qr-box hidden" style="margin: 0 auto 14px;">
+          <canvas id="mp-offer-qr" class="qr-large"></canvas>
           <p class="qr-hint" data-i18n="mp.offerQrHint">Teman cukup scan QR ini dengan kamera HP untuk langsung bergabung.</p>
         </div>
+        <p id="mp-pair-count" style="margin: 0 0 14px; font-size: 0.9rem; font-weight: 600; color: var(--text-muted);">Pemain terhubung: 1</p>
+        <button id="btn-mp-pair-done" class="btn btn-success btn-lg" type="button">Pairing Selesai</button>
       </div>
 
-      <div id="mp-join-panel" class="hidden" style="margin-bottom: 16px;">
+      <div id="mp-step-join" class="hidden" style="margin-bottom: 16px;">
         <div class="mp-action-row" style="margin-bottom: 8px;">
-          <input id="mp-room-in" type="text" placeholder="Masukkan kode ruang (mis. UNO-4829)..." style="flex: 1; min-width: 180px; text-transform: uppercase;" />
+          <input id="mp-room-in" type="text" placeholder="Kode (UNO-4829)" style="flex: 1; min-width: 140px; text-transform: uppercase;" />
           <button id="btn-mp-scan-room" class="btn btn-secondary btn-sm" data-i18n="mp.scanQr">Scan QR</button>
           <button id="btn-mp-join-room" class="btn btn-primary btn-sm">Gabung</button>
         </div>
         <p id="mp-join-status" style="margin: 0; font-size: 0.88rem; color: var(--text-muted);"></p>
       </div>
 
-      <div class="uno-box-stage">
-        <div id="uno-box-3d" class="uno-box-3d" data-i18n-title="mp.boxTitle" title="Klik untuk membuka Kotak UNO (Khusus Tuan Rumah)">
-          <div class="uno-box-face">
-            <img id="uno-box-img" src="assets/vector-rebuild-img/sampul-depan-kotak.svg" alt="UNO Box" />
+      <div id="mp-step-lobby" class="hidden">
+        <div class="uno-box-stage">
+          <div id="uno-box-3d" class="uno-box-3d" data-i18n-title="mp.boxTitle" title="Klik untuk membuka Kotak UNO (Khusus Tuan Rumah)">
+            <div class="uno-box-face">
+              <img id="uno-box-img" src="assets/vector-rebuild-img/sampul-depan-kotak.svg" alt="UNO Box" />
+            </div>
+          </div>
+          <div id="mp-box-cards-preview" class="mp-box-cards-preview hidden"></div>
+          <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+            <span style="font-size: 0.88rem; color: var(--text-muted);" data-i18n="mp.packChoice">Pilihan Paket Tuan Rumah:</span>
+            <select id="mp-packs">
+              <option value="both" selected data-i18n="mp.packsBoth">Kedua Paket (108)</option>
+              <option value="red" data-i18n="mp.packsRed">Paket Merah (54)</option>
+              <option value="blue" data-i18n="mp.packsBlue">Paket Biru (54)</option>
+            </select>
+            <span style="font-size: 0.88rem; color: var(--text-muted);" data-i18n="mp.voteCards">Pilih Jumlah Kartu Awal:</span>
+            <select id="mp-vote-cards" style="width: 76px;">
+              <option value="2">2</option>
+              <option value="3">3</option>
+              <option value="4">4</option>
+              <option value="5">5</option>
+              <option value="6">6</option>
+              <option value="7" selected>7</option>
+              <option value="8">8</option>
+              <option value="9">9</option>
+              <option value="10">10</option>
+              <option value="11">11</option>
+              <option value="12">12</option>
+              <option value="13">13</option>
+              <option value="14">14</option>
+              <option value="15">15</option>
+            </select>
+            <span id="mp-vote-result" style="font-size: 0.85rem; font-weight: 700; color: var(--accent, #fbd000);"></span>
           </div>
         </div>
-        <div id="mp-box-cards-preview" class="mp-box-cards-preview hidden"></div>
-        <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-          <span style="font-size: 0.88rem; color: var(--text-muted);" data-i18n="mp.packChoice">Pilihan Paket Tuan Rumah:</span>
-          <select id="mp-packs">
-            <option value="both" selected data-i18n="mp.packsBoth">Kedua Paket (108)</option>
-            <option value="red" data-i18n="mp.packsRed">Paket Merah (54)</option>
-            <option value="blue" data-i18n="mp.packsBlue">Paket Biru (54)</option>
-          </select>
-          <span style="font-size: 0.88rem; color: var(--text-muted);" data-i18n="mp.voteCards">Pilih Jumlah Kartu Awal:</span>
-          <select id="mp-vote-cards" style="width: 76px;">
-            <option value="2">2</option>
-            <option value="3">3</option>
-            <option value="4">4</option>
-            <option value="5">5</option>
-            <option value="6">6</option>
-            <option value="7" selected>7</option>
-            <option value="8">8</option>
-            <option value="9">9</option>
-            <option value="10">10</option>
-            <option value="11">11</option>
-            <option value="12">12</option>
-            <option value="13">13</option>
-            <option value="14">14</option>
-            <option value="15">15</option>
-          </select>
-          <span id="mp-vote-result" style="font-size: 0.85rem; font-weight: 700; color: var(--accent, #fbd000);"></span>
+
+        <div id="mp-peers-avatars" class="peers-avatars" style="margin-top: 14px;"></div>
+
+        <div style="margin-top: 16px; display: flex; justify-content: flex-end;">
+          <button id="btn-mp-start" class="btn btn-primary btn-lg" disabled data-i18n="mp.startBtn">Mulai Main Bersama</button>
         </div>
-      </div>
-
-      <div id="mp-peers-list" class="log-box" style="margin-top: 10px;" data-i18n="mp.waiting">
-        Menunggu pemain lain bergabung...
-      </div>
-
-      <div style="margin-top: 16px; display: flex; justify-content: flex-end;">
-        <button id="btn-mp-start" class="btn btn-primary btn-lg" disabled data-i18n="mp.startBtn">Mulai Main Bersama</button>
       </div>
     </div>
   </section>
@@ -249,6 +253,7 @@
       </div>
       <div style="display: flex; gap: 8px; align-items: center;">
         <span id="hud-mic-status" class="badge badge-bot hidden" data-i18n="game.micOff">Mic: Off</span>
+        <button id="hud-room-code" class="btn btn-ghost btn-sm hidden" type="button" title="Salin Kode Ruang" style="font-weight: 700; color: var(--focus-ring);"></button>
         <button id="btn-game-rules" class="btn btn-ghost btn-sm" data-i18n="game.rules">Aturan</button>
         <button id="btn-game-quit" class="btn btn-ghost btn-sm" data-i18n="game.quit">Keluar</button>
       </div>
@@ -294,7 +299,7 @@
 
     <div class="log-overlay-wrap">
       <div id="game-log" class="log-box log-overlay-panel hidden"></div>
-      <button id="btn-toggle-log" class="btn btn-secondary btn-sm log-fab" type="button">📋 Log</button>
+      <button id="btn-toggle-log" class="btn btn-ghost btn-sm log-fab" type="button">📋 Log</button>
     </div>
   </section>
 
@@ -318,7 +323,7 @@
         <label for="set-visual-mode" data-i18n="settings.visual">Tampilan Kartu</label>
         <select id="set-visual-mode">
           <option value="vector" data-i18n="settings.visualVector">Mode Bawaan (Gambar Vektor)</option>
-          <option value="scanned" data-i18n="settings.visualScanned">Mode Khusus (Foto Kartu Asli)</option>
+          <option value="scanned" selected data-i18n="settings.visualScanned">Mode Khusus (Foto Kartu Asli)</option>
         </select>
       </div>
       <div class="toggle-row">
@@ -327,7 +332,7 @@
       </div>
       <div class="field">
         <label for="set-volume" data-i18n="settings.volume">Volume Efek Suara</label>
-        <input id="set-volume" type="range" min="0" max="1" step="0.05" value="0.65" />
+        <input id="set-volume" type="range" min="0" max="1" step="0.05" value="1" />
       </div>
     </div>
   </dialog>
@@ -391,6 +396,6 @@
   </dialog>
 
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <script type="module" src="js/app.js?v=30"></script>
+  <script type="module" src="js/app.js?v=34"></script>
 </body>
 </html>

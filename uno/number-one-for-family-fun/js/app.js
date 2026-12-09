@@ -14,7 +14,7 @@ import {
   getCardRestPose,
   setCardRestPose,
 } from './physics.js?v=19';
-import { SoundManager, MicUnoDetector } from './audio.js';
+import { SoundManager, MicUnoDetector } from './audio.js?v=33';
 import { UnoEngine, validatePackConfig } from './engine.js';
 import { BotAI } from './bot.js';
 import { WebRTCManager } from './webrtc.js?v=23';
@@ -23,7 +23,7 @@ import { showScreen, renderRulesTab, renderDealerDraws, renderGameTable } from '
 
 const sound = new SoundManager();
 const SESSION_STORAGE_KEY = 'uno_active_session_v1';
-let visualMode = localStorage.getItem('uno_visual_mode') || 'vector';
+let visualMode = localStorage.getItem('uno_visual_mode') || 'scanned';
 let engine = null;
 let localPlayerIndex = 0;
 let isMultiplayer = false;
@@ -216,15 +216,77 @@ const micDetector = new MicUnoDetector({
   },
 });
 
+const AVATAR_COLORS = ['#e52521', '#0072ce', '#43b047', '#d97706', '#7c3aed', '#0891b2'];
+
+function showMpStep(stepId) {
+  ['mp-step-entry', 'mp-step-host-pair', 'mp-step-join', 'mp-step-lobby'].forEach((id) => {
+    document.getElementById(id)?.classList.toggle('hidden', id !== stepId);
+  });
+}
+
+function renderMpPeerAvatars() {
+  const container = document.getElementById('mp-peers-avatars');
+  const pairCountEl = document.getElementById('mp-pair-count');
+  const list = [];
+
+  if (rtc.isHost) {
+    const hostName = document.getElementById('mp-name').value.trim() || 'Host';
+    list.push({ name: hostName, isHost: true });
+    for (const entry of rtc.peers.values()) {
+      if (entry.connected) {
+        list.push({ name: entry.name || 'Player', isHost: false });
+      }
+    }
+  } else {
+    const myName = document.getElementById('mp-name').value.trim() || 'Player';
+    list.push({ name: 'Host', isHost: true });
+    list.push({ name: myName, isHost: false });
+  }
+
+  if (pairCountEl) {
+    pairCountEl.textContent = `Pemain terhubung: ${list.length}`;
+  }
+  if (!container) return;
+
+  container.innerHTML = list
+    .map((p, i) => {
+      const initials = p.name.slice(0, 2).toUpperCase();
+      const bg = AVATAR_COLORS[i % AVATAR_COLORS.length];
+      return `
+        <div class="peer-avatar-card">
+          <div class="peer-avatar-circle" style="background:${bg};">${initials}</div>
+          <div class="peer-avatar-name">${p.name}${p.isHost ? ' 👑' : ''}</div>
+        </div>
+      `;
+    })
+    .join('');
+}
+
+const btBtn = document.getElementById('btn-mp-bt');
+if (btBtn && !WebRTCManager.isBluetoothSupported()) {
+  btBtn.classList.add('hidden');
+}
+
 const rtc = new WebRTCManager({
   onPeerConnected: (peerId, name) => {
-    const list = document.getElementById('mp-peers-list');
-    list.innerHTML += `<div>${t('mp.peerConnected', { name, peerId })}</div>`;
-    document.getElementById('btn-mp-start').disabled = !rtc.isHost;
+    renderMpPeerAvatars();
+    const connectedPeers = Array.from(rtc.peers.values()).filter((p) => p.connected).length;
+    document.getElementById('btn-mp-start').disabled = !rtc.isHost || connectedPeers < 1;
+    if (isMultiplayer && isMpHost && engine) {
+      const seat =
+        engine.players.find((p) => p.disconnected && p.name === name) ||
+        engine.players.find((p) => p.disconnected && !p.isBot);
+      if (seat) {
+        seat.id = peerId;
+        seat.disconnected = false;
+        refreshTable();
+      }
+    }
   },
   onPeerDisconnected: (peerId) => {
-    const list = document.getElementById('mp-peers-list');
-    list.innerHTML += `<div>${t('mp.peerDisconnected', { peerId })}</div>`;
+    renderMpPeerAvatars();
+    const connectedPeers = Array.from(rtc.peers.values()).filter((p) => p.connected).length;
+    document.getElementById('btn-mp-start').disabled = !rtc.isHost || connectedPeers < 1;
     if (isMultiplayer && isMpHost && engine) {
       const p = engine.players.find((pl) => pl.id === peerId);
       if (p) {
@@ -293,6 +355,7 @@ document.getElementById('btn-mode-bot').addEventListener('click', () => {
 
 document.getElementById('btn-mode-mp').addEventListener('click', () => {
   sound.click();
+  showMpStep('mp-step-entry');
   showScreen('screen-mp-lobby');
 });
 
@@ -411,8 +474,7 @@ document.getElementById('btn-sp-start').addEventListener('click', async () => {
 // ============================================================================
 document.getElementById('btn-mp-host').addEventListener('click', async () => {
   sound.click();
-  document.getElementById('mp-host-panel').classList.remove('hidden');
-  document.getElementById('mp-join-panel').classList.add('hidden');
+  showMpStep('mp-step-host-pair');
   document.getElementById('btn-mp-start').classList.remove('hidden');
   document.getElementById('btn-mp-start').disabled = true;
   const codeEl = document.getElementById('mp-room-code');
@@ -421,9 +483,10 @@ document.getElementById('btn-mp-host').addEventListener('click', async () => {
     const hostName = document.getElementById('mp-name').value.trim() || 'Host';
     const { code } = await rtc.createRoom(hostName);
     codeEl.textContent = code;
+    renderMpPeerAvatars();
     const shareUrl = buildRoomShareUrl(code);
     try {
-      renderQRCode(document.getElementById('mp-offer-qr'), shareUrl, { size: 220 });
+      renderQRCode(document.getElementById('mp-offer-qr'), shareUrl, { size: 280 });
       document.getElementById('mp-offer-qr-wrap').classList.remove('hidden');
     } catch {
       document.getElementById('mp-offer-qr-wrap').classList.add('hidden');
@@ -434,10 +497,15 @@ document.getElementById('btn-mp-host').addEventListener('click', async () => {
   }
 });
 
+document.getElementById('btn-mp-pair-done').addEventListener('click', () => {
+  sound.click();
+  showMpStep('mp-step-lobby');
+  renderMpPeerAvatars();
+});
+
 document.getElementById('btn-mp-join-view').addEventListener('click', () => {
   sound.click();
-  document.getElementById('mp-join-panel').classList.remove('hidden');
-  document.getElementById('mp-host-panel').classList.add('hidden');
+  showMpStep('mp-step-join');
   document.getElementById('btn-mp-start').classList.add('hidden');
 });
 
@@ -530,6 +598,8 @@ document.getElementById('btn-mp-join-room').addEventListener('click', async () =
   try {
     const { code } = await rtc.joinRoom(rawCode, name);
     statusEl.textContent = `Terhubung ke ruang ${code}!`;
+    showMpStep('mp-step-lobby');
+    renderMpPeerAvatars();
   } catch (err) {
     statusEl.textContent = '';
     alert(err.message);
@@ -808,6 +878,15 @@ function refreshTable() {
     return;
   }
   renderGameTable(engine, localPlayerIndex, visualMode, handleHumanPlayCard, handleReorderCard);
+  const hudRoomBtn = document.getElementById('hud-room-code');
+  if (hudRoomBtn) {
+    if (isMultiplayer && rtc.roomCode) {
+      hudRoomBtn.textContent = rtc.roomCode;
+      hudRoomBtn.classList.remove('hidden');
+    } else {
+      hudRoomBtn.classList.add('hidden');
+    }
+  }
   broadcastState();
   saveSession();
 
@@ -1107,7 +1186,7 @@ function openWild4Dialog() {
   const { offenderIndex } = engine.pendingWild4;
   document.getElementById('wild4-desc').textContent = t('wild4.desc', {
     name: engine.players[offenderIndex].name,
-    color: getColorLabel(engine.pendingWild4.chosenColor),
+    color: getColorLabel(engine.pendingWild4.chosenColor || engine.activeColor),
   });
   const dlg = document.getElementById('dlg-wild4-challenge');
   if (!dlg.open) dlg.showModal();
@@ -1184,6 +1263,12 @@ document.getElementById('btn-next-round').addEventListener('click', () => {
   }
 });
 
+document.getElementById('hud-room-code').addEventListener('click', async (e) => {
+  if (!rtc.roomCode) return;
+  await navigator.clipboard?.writeText(rtc.roomCode);
+  flashButtonText(e.currentTarget, t('mp.codeCopied'));
+});
+
 document.getElementById('btn-toggle-log').addEventListener('click', () => {
   sound.click();
   document.getElementById('game-log').classList.toggle('hidden');
@@ -1211,9 +1296,8 @@ if (window.location.hash.includes('room=')) {
   const match = window.location.hash.match(/room=([^&]+)/);
   if (match && match[1]) {
     const roomCode = decodeURIComponent(match[1]);
-    showScreen('screen-multiplayer');
-    document.getElementById('mp-join-panel').classList.remove('hidden');
-    document.getElementById('mp-host-panel').classList.add('hidden');
+    showScreen('screen-mp-lobby');
+    showMpStep('mp-step-join');
     document.getElementById('btn-mp-start').classList.add('hidden');
     document.getElementById('mp-room-in').value = roomCode;
     history.replaceState(null, '', window.location.pathname + window.location.search);

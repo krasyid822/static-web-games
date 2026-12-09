@@ -42,7 +42,7 @@ const DICT = {
 
     // Mode Selection
     'mode.title': 'Pilih Mode Permainan',
-    'mode.botTitle': 'Lawan Komputer (Bot)',
+    'mode.botTitle': 'Lawan Komputer',
     'mode.botDesc': 'Main sendiri tanpa internet. Atur 2–10 pemain, tingkat kesulitan Bot, variasi permainan, dan paket kartu.',
     'mode.botBtn': 'Atur Permainan Luring',
     'mode.mpTitle': 'Main Bareng Teman',
@@ -297,7 +297,7 @@ const DICT = {
     'mp.leave': 'Leave',
     'mp.name': 'Your Display Name',
     'mp.connMode': 'Connection Mode',
-    'mp.createRoom': 'Create Room (Host)',
+    'mp.createRoom': 'Create Room',
     'mp.joinRoom': 'Join Room',
     'mp.btTitle': 'Experimental Web Bluetooth',
     'mp.hostHint': 'Share this Offer Code with a friend, then paste their Answer Code below:',
