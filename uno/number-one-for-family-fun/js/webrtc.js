@@ -30,6 +30,7 @@ export class WebRTCManager {
     this.isHost = false;
     this.peer = null;
     this.roomCode = '';
+    this.localPeerId = null;
     this.peers = new Map(); // peerId -> { conn, name, connected }
     this.hostConn = null;
     this.onPeerMessage = onPeerMessage || (() => {});
@@ -91,6 +92,7 @@ export class WebRTCManager {
 
     conn.on('open', () => {
       entry.connected = true;
+      conn.send({ type: '__welcome', peerId });
       this.onPeerConnected(peerId, entry.name);
     });
     conn.on('data', (data) => {
@@ -161,6 +163,10 @@ export class WebRTCManager {
 
     this.hostConn = conn;
     conn.on('data', (data) => {
+      if (data?.type === '__welcome') {
+        this.localPeerId = data.peerId;
+        return;
+      }
       this.onPeerMessage('host', data);
     });
     const onDrop = () => {
@@ -220,5 +226,6 @@ export class WebRTCManager {
       this.peer = null;
     }
     this.roomCode = '';
+    this.localPeerId = null;
   }
 }
