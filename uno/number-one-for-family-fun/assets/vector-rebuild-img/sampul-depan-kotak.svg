@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 465 680" width="465" height="680">
+  <rect width="465" height="680" rx="20" fill="#D72600"/>
+  <rect x="16" y="16" width="433" height="648" rx="14" fill="none" stroke="#ECD407" stroke-width="5"/>
+  <ellipse cx="232.5" cy="245" rx="172" ry="108" transform="rotate(-18 232.5 245)" fill="#111111" stroke="#FFFFFF" stroke-width="7"/>
+  <text x="232.5" y="276" text-anchor="middle" transform="rotate(-18 232.5 245)" font-family="Arial Black, Impact, Helvetica Neue, sans-serif" font-size="112" font-weight="900" fill="#ECD407" stroke="#000000" stroke-width="11" paint-order="stroke">UNO</text>
+  <rect x="52.5" y="388" width="360" height="50" rx="25" fill="#ECD407"/>
+  <text x="232.5" y="420" text-anchor="middle" font-family="Arial Black, Impact, Helvetica Neue, sans-serif" font-size="21" font-weight="900" fill="#111111">NUMBER 1 FOR FAMILY FUN!</text>
+  <g transform="translate(232.5, 545)">
+    <rect x="-80" y="-52" width="68" height="104" rx="9" fill="#0956BF" stroke="#FFFFFF" stroke-width="3.5" transform="rotate(-18)"/>
+    <rect x="-34" y="-58" width="68" height="104" rx="9" fill="#379711" stroke="#FFFFFF" stroke-width="3.5" transform="rotate(-5)"/>
+    <rect x="12" y="-52" width="68" height="104" rx="9" fill="#ECD407" stroke="#FFFFFF" stroke-width="3.5" transform="rotate(10)"/>
+  </g>
+  <text x="232.5" y="642" text-anchor="middle" font-family="Arial Black, Impact, Helvetica Neue, sans-serif" font-size="17" fill="#FFFFFF">AGES 7+ • 2-10 PLAYERS • 108 CARDS</text>
+</svg>

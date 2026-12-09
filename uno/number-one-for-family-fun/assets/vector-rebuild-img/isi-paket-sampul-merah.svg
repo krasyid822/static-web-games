@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 465 680" width="465" height="680">
+  <rect x="24" y="24" width="417" height="632" rx="24" fill="#D72600" stroke="#A81C00" stroke-width="7"/>
+  <rect x="46" y="46" width="373" height="588" rx="16" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-dasharray="12 7"/>
+  <ellipse cx="232.5" cy="300" rx="156" ry="106" transform="rotate(-20 232.5 300)" fill="#111111" stroke="#FFFFFF" stroke-width="6"/>
+  <text x="232.5" y="328" text-anchor="middle" transform="rotate(-20 232.5 300)" font-family="Arial Black, Impact, Helvetica Neue, sans-serif" font-size="98" fill="#ECD407">UNO</text>
+  <rect x="72.5" y="468" width="320" height="52" rx="26" fill="#FFFFFF"/>
+  <text x="232.5" y="501" text-anchor="middle" font-family="Arial Black, Impact, Helvetica Neue, sans-serif" font-size="21" fill="#D72600">PAKET SAMPUL MERAH • 54 KARTU</text>
+</svg>

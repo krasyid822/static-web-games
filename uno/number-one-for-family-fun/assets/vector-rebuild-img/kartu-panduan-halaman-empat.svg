@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 465 680" width="465" height="680">
+  <rect width="465" height="680" rx="18" fill="#FFFFFF" stroke="#CCCCCC" stroke-width="3"/>
+  <rect x="0" y="0" width="465" height="110" rx="18" fill="#111111"/>
+  <rect x="0" y="68" width="465" height="42" fill="#111111"/>
+  <text x="232.5" y="66" text-anchor="middle" font-family="Arial Black, Impact, Helvetica Neue, sans-serif" font-size="28" fill="#FFFFFF">SCORING &amp; VARIATIONS</text>
+  <text x="42" y="172" font-family="Arial, sans-serif" font-size="17" fill="#222222">CARD POINT VALUES:</text>
+  <text x="42" y="208" font-family="Arial, sans-serif" font-size="17" fill="#222222">• Number Cards (0-9): Face value (0-9 pts)</text>
+  <text x="42" y="244" font-family="Arial, sans-serif" font-size="17" fill="#222222">• Draw 2 / Reverse / Skip: 20 points</text>
+  <text x="42" y="280" font-family="Arial, sans-serif" font-size="17" fill="#222222">• Wild / Wild Draw 4: 50 points</text>
+  <text x="42" y="316" font-family="Arial, sans-serif" font-size="17" fill="#222222"></text>
+  <text x="42" y="352" font-family="Arial, sans-serif" font-size="17" fill="#222222">TWO-PLAYER SPECIAL RULES:</text>
+  <text x="42" y="388" font-family="Arial, sans-serif" font-size="17" fill="#222222">• Reverse acts like Skip (play again).</text>
+  <text x="42" y="424" font-family="Arial, sans-serif" font-size="17" fill="#222222">• Draw 2 / Wild Draw 4: opponent draws</text>
+  <text x="42" y="460" font-family="Arial, sans-serif" font-size="17" fill="#222222">  and play returns immediately to you.</text>
+  <text x="42" y="496" font-family="Arial, sans-serif" font-size="17" fill="#222222"></text>
+  <text x="42" y="532" font-family="Arial, sans-serif" font-size="17" fill="#222222">PARTNERS (4P) &amp; CHALLENGE UNO supported.</text>
+  <text x="232.5" y="646" text-anchor="middle" font-family="Arial Black, Impact, Helvetica Neue, sans-serif" font-size="15" fill="#888888">UNO • NUMBER 1 FOR FAMILY FUN!</text>
+</svg>

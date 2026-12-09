@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 465 680" width="465" height="680">
+  <rect width="465" height="680" rx="18" fill="#FFFFFF" stroke="#CCCCCC" stroke-width="3"/>
+  <rect x="0" y="0" width="465" height="110" rx="18" fill="#D72600"/>
+  <rect x="0" y="68" width="465" height="42" fill="#D72600"/>
+  <text x="232.5" y="66" text-anchor="middle" font-family="Arial Black, Impact, Helvetica Neue, sans-serif" font-size="28" fill="#FFFFFF">GAMEPLAY &amp; UNO CALL</text>
+  <text x="42" y="172" font-family="Arial, sans-serif" font-size="17" fill="#222222">1. Player to left of dealer plays first.</text>
+  <text x="42" y="208" font-family="Arial, sans-serif" font-size="17" fill="#222222">2. Match top DISCARD card by number, color,</text>
+  <text x="42" y="244" font-family="Arial, sans-serif" font-size="17" fill="#222222">   or action symbol.</text>
+  <text x="42" y="280" font-family="Arial, sans-serif" font-size="17" fill="#222222">3. If no match, draw 1 card from DRAW pile.</text>
+  <text x="42" y="316" font-family="Arial, sans-serif" font-size="17" fill="#222222">   Play it immediately if playable.</text>
+  <text x="42" y="352" font-family="Arial, sans-serif" font-size="17" fill="#222222"></text>
+  <text x="42" y="388" font-family="Arial, sans-serif" font-size="17" fill="#222222">SAYING &#x27;UNO&#x27;:</text>
+  <text x="42" y="424" font-family="Arial, sans-serif" font-size="17" fill="#222222">Before playing your next-to-last card,</text>
+  <text x="42" y="460" font-family="Arial, sans-serif" font-size="17" fill="#222222">you must say &#x27;UNO!&#x27;</text>
+  <text x="42" y="496" font-family="Arial, sans-serif" font-size="17" fill="#222222">If caught before next turn starts, you</text>
+  <text x="42" y="532" font-family="Arial, sans-serif" font-size="17" fill="#222222">must draw 2 penalty cards.</text>
+  <text x="232.5" y="646" text-anchor="middle" font-family="Arial Black, Impact, Helvetica Neue, sans-serif" font-size="15" fill="#888888">UNO • NUMBER 1 FOR FAMILY FUN!</text>
+</svg>

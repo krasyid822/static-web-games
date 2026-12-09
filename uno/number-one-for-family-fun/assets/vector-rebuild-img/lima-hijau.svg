@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 430" width="280" height="430">
+  <defs>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="2" dy="3" stdDeviation="2" flood-color="#000000" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  <rect x="2" y="2" width="276" height="426" rx="20" ry="20" fill="#FFFFFF" stroke="#E0E0E0" stroke-width="2"/>
+  <rect x="14" y="14" width="252" height="402" rx="14" ry="14" fill="#379711"/>
+  <ellipse cx="140" cy="215" rx="98" ry="152" transform="rotate(-30 140 215)" fill="#FFFFFF" stroke="none" stroke-width="4"/>
+  
+  <g filter="url(#shadow)">
+    <text x="140" y="259" text-anchor="middle" font-family="Arial Black, Impact, Helvetica Neue, sans-serif" font-size="136" font-weight="900" fill="#379711" stroke="#000000" stroke-width="3.5" paint-order="stroke">5</text>
+    
+  </g>
+  <g>
+    <text x="39" y="62" text-anchor="middle" font-family="Arial Black, Impact, Helvetica Neue, sans-serif" font-size="42" font-weight="900" fill="#FFFFFF" stroke="#000000" stroke-width="1.5" paint-order="stroke">5</text>
+    
+  </g>
+  <g transform="rotate(180 140 215)">
+    <text x="39" y="62" text-anchor="middle" font-family="Arial Black, Impact, Helvetica Neue, sans-serif" font-size="42" font-weight="900" fill="#FFFFFF" stroke="#000000" stroke-width="1.5" paint-order="stroke">5</text>
+    
+  </g>
+</svg>

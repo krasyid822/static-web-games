@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 465 680" width="465" height="680">
+  <rect width="465" height="680" rx="18" fill="#FFFFFF" stroke="#CCCCCC" stroke-width="3"/>
+  <rect x="0" y="0" width="465" height="110" rx="18" fill="#0956BF"/>
+  <rect x="0" y="68" width="465" height="42" fill="#0956BF"/>
+  <text x="232.5" y="66" text-anchor="middle" font-family="Arial Black, Impact, Helvetica Neue, sans-serif" font-size="28" fill="#FFFFFF">OFFICIAL UNO RULES</text>
+  <text x="42" y="172" font-family="Arial, sans-serif" font-size="17" fill="#222222">Players: 2-10  |  Ages: 7+  |  108 Cards</text>
+  <text x="42" y="208" font-family="Arial, sans-serif" font-size="17" fill="#222222"></text>
+  <text x="42" y="244" font-family="Arial, sans-serif" font-size="17" fill="#222222">SETUP:</text>
+  <text x="42" y="280" font-family="Arial, sans-serif" font-size="17" fill="#222222">1. Each player draws a card; highest is dealer.</text>
+  <text x="42" y="316" font-family="Arial, sans-serif" font-size="17" fill="#222222">2. Shuffle the deck.</text>
+  <text x="42" y="352" font-family="Arial, sans-serif" font-size="17" fill="#222222">3. Deal 7 cards to each player.</text>
+  <text x="42" y="388" font-family="Arial, sans-serif" font-size="17" fill="#222222"></text>
+  <text x="42" y="424" font-family="Arial, sans-serif" font-size="17" fill="#222222">OBJECTIVE:</text>
+  <text x="42" y="460" font-family="Arial, sans-serif" font-size="17" fill="#222222">First player to play all cards in hand scores</text>
+  <text x="42" y="496" font-family="Arial, sans-serif" font-size="17" fill="#222222">points for opponents&#x27; remaining cards.</text>
+  <text x="42" y="532" font-family="Arial, sans-serif" font-size="17" fill="#222222">First to 500 points wins the game!</text>
+  <text x="232.5" y="646" text-anchor="middle" font-family="Arial Black, Impact, Helvetica Neue, sans-serif" font-size="15" fill="#888888">UNO • NUMBER 1 FOR FAMILY FUN!</text>
+</svg>

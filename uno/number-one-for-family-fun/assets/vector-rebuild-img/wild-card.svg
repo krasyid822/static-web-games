@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 430" width="280" height="430">
+  <defs>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="2" dy="3" stdDeviation="2" flood-color="#000000" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  <rect x="2" y="2" width="276" height="426" rx="20" ry="20" fill="#FFFFFF" stroke="#E0E0E0" stroke-width="2"/>
+  <rect x="14" y="14" width="252" height="402" rx="14" ry="14" fill="#111111"/>
+  <ellipse cx="140" cy="215" rx="98" ry="152" transform="rotate(-30 140 215)" fill="#FFFFFF" stroke="none" stroke-width="4"/>
+  
+  <defs>
+    <clipPath id="wildOval">
+      <ellipse cx="140" cy="215" rx="86" ry="138" transform="rotate(-30 140 215)"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#wildOval)">
+    <rect x="0" y="0" width="140" height="215" fill="#D72600"/>
+    <rect x="140" y="0" width="140" height="215" fill="#0956BF"/>
+    <rect x="0" y="215" width="140" height="215" fill="#ECD407"/>
+    <rect x="140" y="215" width="140" height="215" fill="#379711"/>
+  </g>
+  <ellipse cx="140" cy="215" rx="86" ry="138" transform="rotate(-30 140 215)" fill="none" stroke="#FFFFFF" stroke-width="5"/>
+  
+    <g transform="translate(39, 48) rotate(-30)">
+      <clipPath id="miniOval">
+        <ellipse cx="0" cy="0" rx="15" ry="21"/>
+      </clipPath>
+      <g clip-path="url(#miniOval)">
+        <rect x="-17" y="-23" width="17" height="23" fill="#D72600"/>
+        <rect x="0" y="-23" width="17" height="23" fill="#0956BF"/>
+        <rect x="-17" y="0" width="17" height="23" fill="#ECD407"/>
+        <rect x="0" y="0" width="17" height="23" fill="#379711"/>
+      </g>
+      <ellipse cx="0" cy="0" rx="15" ry="21" fill="none" stroke="#FFFFFF" stroke-width="2.5"/>
+    </g>
+  <g transform="rotate(180 140 215)">
+    <g transform="translate(39, 48) rotate(-30)">
+      <clipPath id="miniOval">
+        <ellipse cx="0" cy="0" rx="15" ry="21"/>
+      </clipPath>
+      <g clip-path="url(#miniOval)">
+        <rect x="-17" y="-23" width="17" height="23" fill="#D72600"/>
+        <rect x="0" y="-23" width="17" height="23" fill="#0956BF"/>
+        <rect x="-17" y="0" width="17" height="23" fill="#ECD407"/>
+        <rect x="0" y="0" width="17" height="23" fill="#379711"/>
+      </g>
+      <ellipse cx="0" cy="0" rx="15" ry="21" fill="none" stroke="#FFFFFF" stroke-width="2.5"/>
+    </g></g>
+</svg>

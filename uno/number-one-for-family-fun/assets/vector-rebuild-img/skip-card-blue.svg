@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 430" width="280" height="430">
+  <defs>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="2" dy="3" stdDeviation="2" flood-color="#000000" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  <rect x="2" y="2" width="276" height="426" rx="20" ry="20" fill="#FFFFFF" stroke="#E0E0E0" stroke-width="2"/>
+  <rect x="14" y="14" width="252" height="402" rx="14" ry="14" fill="#0956BF"/>
+  <ellipse cx="140" cy="215" rx="98" ry="152" transform="rotate(-30 140 215)" fill="#FFFFFF" stroke="none" stroke-width="4"/>
+  
+  <g filter="url(#shadow)">
+    <circle cx="140" cy="215" r="56" fill="none" stroke="#0956BF" stroke-width="16"/>
+    <line x1="100" y1="175" x2="180" y2="255" stroke="#0956BF" stroke-width="16" stroke-linecap="round"/>
+  </g>
+  <g>
+    <circle cx="39" cy="46" r="15" fill="none" stroke="#FFFFFF" stroke-width="5"/>
+    <line x1="29" y1="36" x2="49" y2="56" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/></g>
+  <g transform="rotate(180 140 215)">
+    <circle cx="39" cy="46" r="15" fill="none" stroke="#FFFFFF" stroke-width="5"/>
+    <line x1="29" y1="36" x2="49" y2="56" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/></g>
+</svg>
