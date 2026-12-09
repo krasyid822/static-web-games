@@ -388,11 +388,6 @@ export function attachCardDragPhysics(
   });
 
   const handleRelease = (e) => {
-    clearLongPress();
-    if (scrollingHand) {
-      cleanup();
-      return;
-    }
     if (!started) return;
     started = false;
     if (!dragging) {
@@ -611,11 +606,6 @@ export function attachDrawPileDragPhysics(drawBtnEl, { getCardBackSrc, canDraw, 
   });
 
   const handleRelease = (e) => {
-    clearLongPress();
-    if (scrollingHand) {
-      cleanup();
-      return;
-    }
     if (!started) return;
     started = false;
     if (!dragging) {

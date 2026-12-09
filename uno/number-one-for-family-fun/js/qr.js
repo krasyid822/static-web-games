@@ -302,7 +302,7 @@ function placeDataAndMask(matrix, codewords, version) {
   for (let i = 9; i < 15; i++) setFmt(14 - i, 8, (fmt >> (14 - i)) & 1);
 
   for (let i = 0; i < 8; i++) setFmt(8, size - 1 - i, (fmt >> i) & 1);
-  for (let i = 0; i < 7; i++) setFmt(size - 7 + i, 8, (fmt >> (14 - i)) & 1);
+  for (let i = 0; i < 7; i++) setFmt(size - 1 - i, 8, (fmt >> (14 - i)) & 1);
 
   // Version info for version >= 7
   if (version >= 7) {
@@ -332,11 +332,12 @@ export function renderQRCode(canvas, text, { size = 220, margin = 4 } = {}) {
   const modules = encodeQRMatrix(text);
   const count = modules.length;
   const total = count + margin * 2;
-  const scale = Math.max(2, Math.floor(size / total));
+  const scale = Math.max(3, Math.floor(size / total));
   const pxSize = total * scale;
 
   canvas.width = pxSize;
   canvas.height = pxSize;
+  canvas.style.imageRendering = 'pixelated';
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, pxSize, pxSize);
@@ -373,16 +374,22 @@ export async function startQRScanner(videoEl, onDetect, onError) {
   try {
     const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
     stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: 'environment' },
+      video: {
+        facingMode: { ideal: 'environment' },
+        width: { ideal: 1280 },
+        height: { ideal: 720 },
+      },
       audio: false,
     });
+    videoEl.setAttribute('playsinline', '');
+    videoEl.muted = true;
     videoEl.srcObject = stream;
     await videoEl.play();
 
     const scan = async () => {
       if (stopped) return;
       try {
-        if (videoEl.readyState >= 2) {
+        if (videoEl.readyState >= 2 && videoEl.videoWidth > 0) {
           const codes = await detector.detect(videoEl);
           if (codes.length > 0 && codes[0].rawValue) {
             stop();
