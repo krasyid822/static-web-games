@@ -3,8 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0d1b1e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="UNO" />
   <title>UNO — Number 1 for Family Fun!</title>
-  <link rel="stylesheet" href="css/styles.css?v=14" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="assets/icons/icon.svg" />
+  <link rel="apple-touch-icon" href="assets/icons/icon.svg" />
+  <link rel="stylesheet" href="css/styles.css?v=16" />
 </head>
 <body>
   <!-- =====================================================================
@@ -19,6 +26,7 @@
         <button id="btn-rules" class="btn btn-secondary" data-i18n="landing.rules">Aturan Main</button>
         <button id="btn-settings" class="btn btn-ghost" data-i18n="landing.settings">Pengaturan</button>
         <button id="btn-about" class="btn btn-ghost" data-i18n="landing.about">Tentang</button>
+        <button id="btn-install-pwa" class="btn btn-success hidden" type="button">Install App</button>
       </div>
     </div>
   </section>
@@ -282,7 +290,11 @@
         </div>
       </div>
       <div id="player-hand" class="hand-scroll"></div>
-      <div id="game-log" class="log-box"></div>
+    </div>
+
+    <div class="log-overlay-wrap">
+      <div id="game-log" class="log-box log-overlay-panel hidden"></div>
+      <button id="btn-toggle-log" class="btn btn-secondary btn-sm log-fab" type="button">📋 Log</button>
     </div>
   </section>
 
@@ -326,7 +338,7 @@
       <button class="btn btn-ghost btn-sm" onclick="this.closest('dialog').close()" data-i18n="common.close">Tutup</button>
     </div>
     <div class="tabs">
-      <button class="btn btn-sm btn-secondary" data-rule-tab="basics" data-i18n="rules.tabBasics">Dasar &amp; Poin</button>
+      <button class="btn btn-sm btn-ghost active" data-rule-tab="basics" data-i18n="rules.tabBasics">Dasar &amp; Poin</button>
       <button class="btn btn-sm btn-ghost" data-rule-tab="actions" data-i18n="rules.tabActions">Kartu Aksi &amp; +4</button>
       <button class="btn btn-sm btn-ghost" data-rule-tab="guides" data-i18n="rules.tabGuides">Kartu Panduan</button>
     </div>
@@ -379,6 +391,6 @@
   </dialog>
 
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <script type="module" src="js/app.js?v=24"></script>
+  <script type="module" src="js/app.js?v=30"></script>
 </body>
 </html>

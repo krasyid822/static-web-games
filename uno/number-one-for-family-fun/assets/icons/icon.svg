@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#0d1b1e"/>
+  <rect x="44" y="44" width="424" height="424" rx="72" fill="#e52521"/>
+  <ellipse cx="256" cy="256" rx="185" ry="125" transform="rotate(-24 256 256)" fill="#fbd000"/>
+  <text x="256" y="292" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="132" font-weight="900" font-style="italic" fill="#e52521" stroke="#111" stroke-width="10" paint-order="stroke">UNO</text>
+</svg>

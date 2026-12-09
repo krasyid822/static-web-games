@@ -1,0 +1,25 @@
+{
+  "name": "UNO — Number 1 for Family Fun!",
+  "short_name": "UNO",
+  "description": "UNO Digital Edition — Play offline vs Bot or with friends via P2P.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#0d1b1e",
+  "background_color": "#0d1b1e",
+  "icons": [
+    {
+      "src": "./assets/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/icons/icon-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}

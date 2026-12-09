@@ -19,7 +19,7 @@ import { UnoEngine, validatePackConfig } from './engine.js';
 import { BotAI } from './bot.js';
 import { WebRTCManager } from './webrtc.js?v=23';
 import { renderQRCode, isScannerSupported, startQRScanner } from './qr.js?v=20';
-import { showScreen, renderRulesTab, renderDealerDraws, renderGameTable } from './ui.js?v=22';
+import { showScreen, renderRulesTab, renderDealerDraws, renderGameTable } from './ui.js?v=29';
 
 const sound = new SoundManager();
 const SESSION_STORAGE_KEY = 'uno_active_session_v1';
@@ -112,6 +112,10 @@ function restoreSession() {
 function applySnapshot(snapshot) {
   isMultiplayer = true;
   isMpHost = false;
+  const prevPhase = engine?.phase || null;
+  const prevDiscardId = engine?.discardPile?.[engine.discardPile.length - 1]?.id || null;
+  const prevCounts = engine?.players?.map((p) => p.hand.length) || [];
+
   if (!engine) {
     engine = new UnoEngine({ players: snapshot.players, ...snapshot.config });
   }
@@ -122,9 +126,75 @@ function applySnapshot(snapshot) {
 
   if (engine.phase === 'dealer_draw') {
     renderDealerDraws(engine, visualMode);
+    document.getElementById('btn-dealer-next').classList.add('hidden');
+    const st = document.getElementById('dealer-status');
+    if (st && !st.textContent.includes('Menunggu Tuan Rumah')) {
+      st.textContent += ' — Menunggu Tuan Rumah melanjutkan...';
+    }
     showScreen('screen-dealer');
-  } else {
-    showScreen('screen-game');
+    return;
+  }
+
+  const summaryDlg = document.getElementById('dlg-round-summary');
+  if (summaryDlg?.open && engine.phase === 'playing') {
+    summaryDlg.close();
+  }
+  const wild4Dlg = document.getElementById('dlg-wild4-challenge');
+  if (wild4Dlg?.open && engine.phase !== 'awaiting_wild4_challenge') {
+    wild4Dlg.close();
+  }
+  showScreen('screen-game');
+
+  if (prevPhase !== 'playing' && engine.phase === 'playing') {
+    renderGameTable(engine, localPlayerIndex, visualMode, handleHumanPlayCard, handleReorderCard);
+    const handEl = document.getElementById('player-hand');
+    if (handEl) handEl.style.visibility = 'hidden';
+    requestAnimationFrame(() =>
+      animateRoundDeal(() => {
+        if (handEl) handEl.style.visibility = '';
+        refreshTable();
+      })
+    );
+    return;
+  }
+
+  const newDiscard = engine.discardPile?.[engine.discardPile.length - 1];
+  const discardChanged = Boolean(newDiscard && newDiscard.id !== prevDiscardId);
+  const actorIdx = discardChanged
+    ? engine.players.findIndex((p, i) => (prevCounts[i] ?? 0) > p.hand.length)
+    : -1;
+  const grewIdx = engine.players.findIndex((p, i) => p.hand.length > (prevCounts[i] ?? p.hand.length));
+
+  let animated = false;
+  if (discardChanged && actorIdx !== -1) {
+    const fromRect = getPlayerTargetRect(actorIdx);
+    const discardRect = document.getElementById('discard-pile-stack')?.getBoundingClientRect();
+    if (fromRect && discardRect) {
+      animated = true;
+      sound.playCard();
+      animateCardFlight({
+        imgSrc: getCardAssetPath(newDiscard, visualMode),
+        fromRect,
+        toRect: discardRect,
+        targetRot: getCardRestPose(newDiscard.id).rot,
+        arcHeight: 65,
+        onLand: () => {
+          if (grewIdx === -1) refreshTable();
+        },
+      });
+    }
+  }
+
+  if (grewIdx !== -1) {
+    const delta = engine.players[grewIdx].hand.length - (prevCounts[grewIdx] ?? 0);
+    if (delta > 0) {
+      animated = true;
+      sound.drawCard();
+      animateMultiDraw(grewIdx, delta, () => refreshTable());
+    }
+  }
+
+  if (!animated) {
     refreshTable();
   }
 }
@@ -331,6 +401,7 @@ document.getElementById('btn-sp-start').addEventListener('click', async () => {
 
   engine.startDealerDraw();
   renderDealerDraws(engine, visualMode);
+  document.getElementById('btn-dealer-next').classList.remove('hidden');
   saveSession();
   showScreen('screen-dealer');
 });
@@ -613,6 +684,7 @@ document.getElementById('btn-mp-start').addEventListener('click', () => {
   engine = new UnoEngine({ players, packs, initialCards });
   engine.startDealerDraw();
   renderDealerDraws(engine, visualMode);
+  document.getElementById('btn-dealer-next').classList.remove('hidden');
   saveSession();
   showScreen('screen-dealer');
   broadcastState();
@@ -749,17 +821,19 @@ function refreshTable() {
     const { challengerIndex } = engine.pendingWild4;
     if (challengerIndex === localPlayerIndex) {
       openWild4Dialog();
-    } else {
-      clearTimeout(botTimer);
-      botTimer = setTimeout(() => {
-        const bot = engine.players[challengerIndex];
-        const offenderIndex = engine.pendingWild4?.offenderIndex ?? localPlayerIndex;
-        const challenge = BotAI.decideWild4Challenge(bot.botDifficulty);
-        const res = engine.respondToWild4(challenge);
-        const target = res.challenged && res.guilty ? offenderIndex : challengerIndex;
-        const count = res.challenged && !res.guilty ? 6 : 4;
-        animateMultiDraw(target, count, () => refreshTable());
-      }, 900);
+    } else if (!isMultiplayer || isMpHost) {
+      const challenger = engine.players[challengerIndex];
+      if (challenger?.isBot || challenger?.disconnected) {
+        clearTimeout(botTimer);
+        botTimer = setTimeout(() => {
+          const offenderIndex = engine.pendingWild4?.offenderIndex ?? localPlayerIndex;
+          const challenge = BotAI.decideWild4Challenge(challenger.botDifficulty);
+          const res = engine.respondToWild4(challenge);
+          const target = res.challenged && res.guilty ? offenderIndex : challengerIndex;
+          const count = res.challenged && !res.guilty ? 6 : 4;
+          animateMultiDraw(target, count, () => refreshTable());
+        }, 900);
+      }
     }
     return;
   }
@@ -1035,7 +1109,8 @@ function openWild4Dialog() {
     name: engine.players[offenderIndex].name,
     color: getColorLabel(engine.pendingWild4.chosenColor),
   });
-  document.getElementById('dlg-wild4-challenge').showModal();
+  const dlg = document.getElementById('dlg-wild4-challenge');
+  if (!dlg.open) dlg.showModal();
 }
 
 document.getElementById('btn-wild4-accept').addEventListener('click', () => {
@@ -1078,9 +1153,11 @@ function showRoundSummary() {
   document.getElementById('summary-scores').innerHTML = engine.players
     .map((p) => `<div><strong>${p.name}</strong>: ${p.score} ${t('common.pts')} ${p.eliminated ? '❌' : ''}</div>`)
     .join('');
-  document.getElementById('btn-next-round').textContent = s.matchWinner
+  const nextBtn = document.getElementById('btn-next-round');
+  nextBtn.textContent = s.matchWinner
     ? t('summary.backToMenu')
     : t('summary.nextRound');
+  nextBtn.classList.toggle('hidden', isMultiplayer && !isMpHost && !s.matchWinner);
   document.getElementById('dlg-round-summary').showModal();
 }
 
@@ -1105,6 +1182,11 @@ document.getElementById('btn-next-round').addEventListener('click', () => {
       })
     );
   }
+});
+
+document.getElementById('btn-toggle-log').addEventListener('click', () => {
+  sound.click();
+  document.getElementById('game-log').classList.toggle('hidden');
 });
 
 document.getElementById('btn-game-quit').addEventListener('click', () => {
@@ -1137,3 +1219,36 @@ if (window.location.hash.includes('room=')) {
     history.replaceState(null, '', window.location.pathname + window.location.search);
   }
 }
+
+// ============================================================================
+// PWA SERVICE WORKER & INSTALL PROMPT
+// ============================================================================
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {
+      // Ignore registration errors on unsupported/insecure contexts
+    });
+  });
+}
+
+let deferredInstallPrompt = null;
+const installPwaBtn = document.getElementById('btn-install-pwa');
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  installPwaBtn?.classList.remove('hidden');
+});
+
+installPwaBtn?.addEventListener('click', async () => {
+  if (!deferredInstallPrompt) return;
+  deferredInstallPrompt.prompt();
+  await deferredInstallPrompt.userChoice;
+  deferredInstallPrompt = null;
+  installPwaBtn.classList.add('hidden');
+});
+
+window.addEventListener('appinstalled', () => {
+  deferredInstallPrompt = null;
+  installPwaBtn?.classList.add('hidden');
+});

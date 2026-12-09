@@ -18,6 +18,9 @@ export function showScreen(screenId) {
 }
 
 export function renderRulesTab(tab, visualMode = 'vector') {
+  document.querySelectorAll('#dlg-rules [data-rule-tab]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.ruleTab === tab);
+  });
   const container = document.getElementById('rules-content');
   if (!container) return;
 
@@ -149,6 +152,9 @@ export function renderGameTable(engine, localPlayerIndex, visualMode, onPlayCard
     `;
     oppRow.appendChild(seat);
   });
+
+  const activeSeat = oppRow.querySelector('.opponent-seat.active-turn');
+  activeSeat?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
 
   // Local player dock
   const localPlayer = engine.players[localPlayerIndex];
