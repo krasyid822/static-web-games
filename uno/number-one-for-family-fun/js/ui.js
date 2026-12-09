@@ -1,0 +1,191 @@
+/**
+ * UNO Digital Edition — UI Rendering Helpers
+ */
+
+import {
+  COLOR_HEX,
+  getCardAssetPath,
+  getSpecialAssetPath,
+  formatCardLabel,
+} from './config.js';
+import { getColorLabel, t } from './i18n.js';
+import { getCardRestPose, attachCardDragPhysics } from './physics.js';
+
+export function showScreen(screenId) {
+  document.querySelectorAll('.screen').forEach((el) => {
+    el.classList.toggle('hidden', el.id !== screenId);
+  });
+}
+
+export function renderRulesTab(tab, visualMode = 'vector') {
+  const container = document.getElementById('rules-content');
+  if (!container) return;
+
+  if (tab === 'basics') {
+    container.innerHTML = t('rules.basicsHtml');
+  } else if (tab === 'actions') {
+    container.innerHTML = t('rules.actionsHtml');
+  } else {
+    const pages = ['guideCover', 'guidePage2', 'guidePage3', 'guidePage4'];
+    container.innerHTML = `
+      <div class="guide-gallery">
+        ${pages
+          .map((key) => `<img src="${getSpecialAssetPath(key, visualMode)}" alt="${key}" loading="lazy" />`)
+          .join('')}
+      </div>
+    `;
+  }
+}
+
+export function renderDealerDraws(engine, visualMode) {
+  const grid = document.getElementById('dealer-cards-grid');
+  const status = document.getElementById('dealer-status');
+  grid.innerHTML = '';
+
+  for (const d of engine.dealerDraws) {
+    const p = engine.players[d.playerIndex];
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:6px;';
+    wrap.innerHTML = `
+      <strong>${p.name}</strong>
+      <div class="uno-card">
+        <img src="${getCardAssetPath(d.card, visualMode)}" alt="${formatCardLabel(d.card)}" />
+      </div>
+      <span style="font-size:0.82rem;color:var(--text-muted);">${d.points} ${t('common.pts')}</span>
+    `;
+    grid.appendChild(wrap);
+  }
+
+  const res = engine.resolveDealerDraw();
+  if (res.tiedIndices.length > 0) {
+    const names = res.tiedIndices.map((i) => engine.players[i].name).join(', ');
+    status.textContent = t('dealer.tie', { names });
+  } else {
+    status.textContent = t('dealer.winner', { name: engine.players[res.dealerIndex].name });
+  }
+  return res;
+}
+
+export function renderGameTable(engine, localPlayerIndex, visualMode, onPlayCard, onReorderCard) {
+  const topDiscard = engine.getTopDiscard();
+  document.getElementById('hud-round').textContent = t('game.round', { n: engine.roundNumber });
+  document.getElementById('hud-variation').textContent =
+    engine.config.variation === 'partners'
+      ? t('game.varPartners')
+      : engine.config.variation === 'challenge'
+      ? t('game.varChallenge', { limit: engine.config.challengeLimit })
+      : engine.isTwoPlayerRules
+      ? t('game.var2p')
+      : t('game.varStandard');
+
+  document.getElementById('hud-draw-count').textContent = String(engine.drawPile.length);
+
+  const drawStackEl = document.getElementById('draw-pile-stack');
+  if (drawStackEl) {
+    drawStackEl.innerHTML = '';
+    const layers = engine.drawPile.length === 0 ? 0 : Math.min(12, Math.max(1, Math.ceil(engine.drawPile.length / 8)));
+    const backSrc = getSpecialAssetPath('cardBack', visualMode);
+    for (let i = 0; i < layers; i++) {
+      const layer = document.createElement('div');
+      layer.className = 'uno-card pile-layer';
+      layer.style.transform = `translate(${(-i * 0.4).toFixed(1)}px, ${(-i * 1.2).toFixed(1)}px)`;
+      layer.innerHTML = `<img src="${backSrc}" alt="Draw Pile" />`;
+      drawStackEl.appendChild(layer);
+    }
+  }
+
+  const discardStackEl = document.getElementById('discard-pile-stack');
+  if (discardStackEl) {
+    discardStackEl.innerHTML = '';
+    const visibleDiscard = engine.discardPile.slice(-8);
+    visibleDiscard.forEach((c) => {
+      const pose = getCardRestPose(c.id);
+      const layer = document.createElement('div');
+      layer.className = 'uno-card pile-layer';
+      layer.style.transform = `translate(${pose.dx}px, ${pose.dy}px) rotate(${pose.rot}deg)`;
+      layer.innerHTML = `<img src="${getCardAssetPath(c, visualMode)}" alt="${formatCardLabel(c)}" />`;
+      discardStackEl.appendChild(layer);
+    });
+  }
+
+  const dot = document.getElementById('hud-color-dot');
+  dot.style.background = COLOR_HEX[engine.activeColor] || '#fff';
+  document.getElementById('hud-color-name').textContent = getColorLabel(engine.activeColor).toUpperCase();
+  document.getElementById('hud-direction').textContent = engine.direction === 1 ? t('game.dirCW') : t('game.dirCCW');
+
+  const currentPlayer = engine.players[engine.currentPlayerIndex];
+  const isMyTurn = engine.phase === 'playing' && engine.currentPlayerIndex === localPlayerIndex;
+  document.getElementById('hud-turn-label').textContent = isMyTurn
+    ? t('game.yourTurn')
+    : t('game.otherTurn', { name: currentPlayer?.name || '' });
+
+  // Opponents
+  const oppRow = document.getElementById('opponents-row');
+  oppRow.innerHTML = '';
+  const backSrc = getSpecialAssetPath('cardBack', visualMode);
+  engine.players.forEach((p, idx) => {
+    if (idx === localPlayerIndex) return;
+    const seat = document.createElement('div');
+    seat.className = 'opponent-seat';
+    if (idx === engine.currentPlayerIndex && engine.phase === 'playing') seat.classList.add('active-turn');
+    if (p.eliminated) seat.classList.add('eliminated');
+
+    const fanCards = p.hand
+      .map((_, i) => {
+        const mid = (p.hand.length - 1) / 2;
+        const angle = ((i - mid) * 3.5).toFixed(1);
+        return `<div class="mini-card-back" data-card-index="${i}" style="transform: rotate(${angle}deg)"><img src="${backSrc}" alt="Card" /></div>`;
+      })
+      .join('');
+
+    seat.innerHTML = `
+      <div class="seat-name">
+        ${p.name}
+        ${p.isBot ? '<span class="badge badge-bot">BOT</span>' : ''}
+        ${p.unoCalled && p.hand.length === 1 ? '<span class="badge badge-uno">UNO</span>' : ''}
+      </div>
+      <div class="opponent-hand-fan">${fanCards}</div>
+      <div class="seat-meta">${t('game.seatMeta', { cards: p.hand.length, score: p.score })}</div>
+    `;
+    oppRow.appendChild(seat);
+  });
+
+  // Local player dock
+  const localPlayer = engine.players[localPlayerIndex];
+  document.getElementById('hud-player-name').textContent = localPlayer.name;
+  document.getElementById('hud-player-score').textContent = String(localPlayer.score);
+
+  const passBtn = document.getElementById('btn-pass-turn');
+  passBtn.classList.toggle('hidden', !(isMyTurn && engine.drawnCardId));
+
+  const catchBtn = document.getElementById('btn-catch-uno');
+  const canCatch =
+    engine.catchWindow &&
+    engine.catchWindow.targetIndex !== localPlayerIndex &&
+    engine.players[engine.catchWindow.targetIndex]?.hand.length === 1;
+  catchBtn.classList.toggle('hidden', !canCatch);
+
+  const handEl = document.getElementById('player-hand');
+  handEl.innerHTML = '';
+  localPlayer.hand.forEach((card, idx) => {
+    const playable = isMyTurn && engine.canPlayCard(localPlayerIndex, card.id);
+    const cardDiv = document.createElement('div');
+    cardDiv.className = `uno-card ${playable ? 'playable' : 'unplayable'}`;
+    cardDiv.title = formatCardLabel(card);
+    cardDiv.innerHTML = `<img src="${getCardAssetPath(card, visualMode)}" alt="${formatCardLabel(card)}" />`;
+    attachCardDragPhysics(cardDiv, {
+      imgSrc: getCardAssetPath(card, visualMode),
+      playable,
+      index: idx,
+      getDropTargetEl: () => document.getElementById('discard-pile-stack'),
+      getHandEl: () => handEl,
+      onPlay: (el, releaseRect) => onPlayCard(card, el, releaseRect),
+      onReorder: (fromIdx, toIdx) => onReorderCard?.(fromIdx, toIdx),
+    });
+    handEl.appendChild(cardDiv);
+  });
+
+  // Logs
+  const logBox = document.getElementById('game-log');
+  logBox.innerHTML = engine.logs.slice(0, 8).map((l) => `<div>• ${l.msg}</div>`).join('');
+}

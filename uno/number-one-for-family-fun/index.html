@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UNO — Number 1 for Family Fun!</title>
+  <link rel="stylesheet" href="css/styles.css?v=13" />
+</head>
+<body>
+  <!-- =====================================================================
+       1. LANDING SCREEN
+       ===================================================================== -->
+  <section id="screen-landing" class="screen">
+    <div class="panel hero">
+      <h1>UNO</h1>
+      <p data-i18n="landing.subtitle">Nomor 1 untuk Keseruan Keluarga! Main luring melawan Bot cerdas atau ajak teman bermain langsung.</p>
+      <div class="hero-actions">
+        <button id="btn-start" class="btn btn-primary btn-lg" data-i18n="landing.start">Mulai Bermain</button>
+        <button id="btn-rules" class="btn btn-secondary" data-i18n="landing.rules">Aturan Main</button>
+        <button id="btn-settings" class="btn btn-ghost" data-i18n="landing.settings">Pengaturan</button>
+        <button id="btn-about" class="btn btn-ghost" data-i18n="landing.about">Tentang</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       2. MODE SELECTION
+       ===================================================================== -->
+  <section id="screen-mode" class="screen hidden">
+    <div class="panel">
+      <div class="panel-header">
+        <h2 data-i18n="mode.title">Pilih Mode Permainan</h2>
+        <button class="btn btn-ghost btn-sm" data-nav="screen-landing" data-i18n="common.back">Kembali</button>
+      </div>
+      <div class="mode-cards">
+        <div class="mode-card">
+          <h3 data-i18n="mode.botTitle">Lawan Komputer (Bot)</h3>
+          <p data-i18n="mode.botDesc">Main sendiri tanpa internet. Atur 2–10 pemain, tingkat kesulitan Bot, variasi permainan, dan paket kartu.</p>
+          <button id="btn-mode-bot" class="btn btn-primary" data-i18n="mode.botBtn">Atur Permainan Luring</button>
+        </div>
+        <div class="mode-card">
+          <h3 data-i18n="mode.mpTitle">Main Bareng Teman</h3>
+          <p data-i18n="mode.mpDesc">Main bersama teman lewat kode ruang langsung dari peramban, lengkap dengan kotak UNO 3D dan pemungutan suara jumlah kartu.</p>
+          <button id="btn-mode-mp" class="btn btn-secondary" data-i18n="mode.mpBtn">Buka Ruang Bermain</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       3. SINGLE-PLAYER SETUP (PLAY VS BOT)
+       ===================================================================== -->
+  <section id="screen-bot-setup" class="screen hidden">
+    <div class="panel">
+      <div class="panel-header">
+        <h2 data-i18n="sp.title">Lawan Bot — Pengaturan</h2>
+        <button class="btn btn-ghost btn-sm" data-nav="screen-mode" data-i18n="common.back">Kembali</button>
+      </div>
+
+      <div class="form-grid">
+        <div class="field">
+          <label for="sp-name" data-i18n="sp.name">Nama Anda</label>
+          <input id="sp-name" type="text" value="You" maxlength="16" />
+        </div>
+        <div class="field">
+          <label for="sp-players" data-i18n="sp.players">Jumlah Pemain (2–10)</label>
+          <input id="sp-players" type="number" min="2" max="10" value="4" />
+        </div>
+        <div class="field">
+          <label for="sp-difficulty" data-i18n="sp.difficulty">Tingkat Kesulitan Bot</label>
+          <select id="sp-difficulty">
+            <option value="easy" data-i18n="sp.diffEasy">Mudah (Santai)</option>
+            <option value="normal" selected data-i18n="sp.diffNormal">Sedang (Seimbang)</option>
+            <option value="hard" data-i18n="sp.diffHard">Sulit (Taktis)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="sp-variation" data-i18n="sp.variation">Variasi Permainan</label>
+          <select id="sp-variation">
+            <option value="standard" selected data-i18n="sp.varStandard">UNO Standar</option>
+            <option value="partners" data-i18n="sp.varPartners">Berpasangan (4 Pemain)</option>
+            <option value="challenge" data-i18n="sp.varChallenge">UNO Tantangan (Gugur)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="sp-scoring" data-i18n="sp.scoring">Cara Hitung Poin</label>
+          <select id="sp-scoring">
+            <option value="standard" selected data-i18n="sp.scoreStandard">Standar (Pertama 500 Poin Menang)</option>
+            <option value="alternative" data-i18n="sp.scoreAlt">Alternatif (Poin Terendah saat 500 Menang)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="sp-packs" data-i18n="sp.packs">Paket Kartu</label>
+          <select id="sp-packs">
+            <option value="both" selected data-i18n="sp.packsBoth">Kedua Paket (108 Kartu • 4 Warna)</option>
+            <option value="red" data-i18n="sp.packsRed">Paket Merah Saja (54 Kartu • Merah &amp; Biru)</option>
+            <option value="blue" data-i18n="sp.packsBlue">Paket Biru Saja (54 Kartu • Kuning &amp; Hijau)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="sp-cards" data-i18n="sp.cards">Kartu Awal (Baku: 7)</label>
+          <input id="sp-cards" type="number" min="2" max="15" value="7" />
+        </div>
+        <div class="field">
+          <label for="sp-mindraw" data-i18n="sp.minDraw">Sisa Minimal Tumpukan Ambil</label>
+          <input id="sp-mindraw" type="number" min="4" max="30" value="10" />
+        </div>
+      </div>
+
+      <div class="toggle-row" style="margin-top: 14px;">
+        <span data-i18n-html="sp.micMode"><strong>Mode Mikrofon "UNO!"</strong> (Ucapkan "UNO" alih-alih tekan tombol)</span>
+        <input id="sp-mic" type="checkbox" />
+      </div>
+
+      <p id="sp-validation-msg" style="color: var(--uno-yellow); font-size: 0.9rem; margin: 12px 0 0;"></p>
+
+      <div style="margin-top: 20px; display: flex; justify-content: flex-end;">
+        <button id="btn-sp-start" class="btn btn-primary btn-lg" data-i18n="sp.startBtn">Mulai Pertandingan</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       4. MULTIPLAYER LOBBY (WEBRTC + 3D BOX + VOTING)
+       ===================================================================== -->
+  <section id="screen-mp-lobby" class="screen hidden">
+    <div class="panel">
+      <div class="panel-header">
+        <h2 data-i18n="mp.title">Main Bareng Teman — Ruang Bermain</h2>
+        <button id="btn-mp-leave" class="btn btn-ghost btn-sm" data-i18n="mp.leave">Keluar</button>
+      </div>
+
+      <div class="form-grid" style="margin-bottom: 16px;">
+        <div class="field">
+          <label for="mp-name" data-i18n="mp.name">Nama Tampilan Anda</label>
+          <input id="mp-name" type="text" value="Player" maxlength="16" />
+        </div>
+        <div class="field">
+          <label data-i18n="mp.connMode">Cara Terhubung</label>
+          <div style="display: flex; gap: 8px;">
+            <button id="btn-mp-host" class="btn btn-primary btn-sm" data-i18n="mp.createRoom">Buat Ruang (Tuan Rumah)</button>
+            <button id="btn-mp-join-view" class="btn btn-secondary btn-sm" data-i18n="mp.joinRoom">Gabung Ruang</button>
+            <button id="btn-mp-bt" class="btn btn-ghost btn-sm" data-i18n-title="mp.btTitle" title="Bluetooth Web (Eksperimental)">Bluetooth</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="mp-host-panel" class="hidden" style="margin-bottom: 16px;">
+        <p style="margin: 0 0 8px; color: var(--text-muted); font-size: 0.9rem;" data-i18n="mp.hostHint">
+          Bagikan Kode Undangan ini ke teman Anda, lalu tempel Kode Balasan dari teman di bawah:
+        </p>
+        <div class="mp-action-row" style="margin-bottom: 10px;">
+          <button id="btn-mp-gen-offer" class="btn btn-secondary btn-sm" data-i18n="mp.genOffer">Buat Kode Undangan</button>
+          <button id="btn-mp-share-offer" class="btn btn-primary btn-sm hidden" data-i18n="mp.shareLink">Bagikan Link</button>
+          <button id="btn-mp-copy-offer" class="btn btn-ghost btn-sm" data-i18n="mp.copyOffer">Salin Kode</button>
+        </div>
+        <div id="mp-offer-qr-wrap" class="qr-box hidden" style="margin-bottom: 10px;">
+          <canvas id="mp-offer-qr"></canvas>
+          <p class="qr-hint" data-i18n="mp.offerQrHint">Teman cukup scan QR ini dengan kamera HP untuk langsung bergabung.</p>
+        </div>
+        <textarea id="mp-offer-out" rows="2" readonly data-i18n-placeholder="mp.offerPlaceholder" placeholder="Kode undangan akan muncul di sini..." style="width: 100%; margin-bottom: 8px;"></textarea>
+        <div class="mp-action-row">
+          <input id="mp-answer-in" type="text" data-i18n-placeholder="mp.answerInPlaceholder" placeholder="Tempel kode balasan dari teman di sini..." style="flex: 1; min-width: 180px;" />
+          <button id="btn-mp-scan-answer" class="btn btn-secondary btn-sm" data-i18n="mp.scanQr">Scan QR</button>
+          <button id="btn-mp-accept-answer" class="btn btn-success btn-sm" data-i18n="mp.connectPeer">Hubungkan Teman</button>
+        </div>
+      </div>
+
+      <div id="mp-join-panel" class="hidden" style="margin-bottom: 16px;">
+        <div class="mp-action-row" style="margin-bottom: 8px;">
+          <input id="mp-offer-in" type="text" data-i18n-placeholder="mp.offerInPlaceholder" placeholder="Tempel kode undangan dari Tuan Rumah di sini..." style="flex: 1; min-width: 180px;" />
+          <button id="btn-mp-scan-offer" class="btn btn-secondary btn-sm" data-i18n="mp.scanQr">Scan QR</button>
+          <button id="btn-mp-create-answer" class="btn btn-primary btn-sm" data-i18n="mp.createAnswer">Gabung &amp; Buat Kode Balasan</button>
+        </div>
+        <div id="mp-answer-qr-wrap" class="qr-box hidden" style="margin-bottom: 10px;">
+          <canvas id="mp-answer-qr"></canvas>
+          <p class="qr-hint" data-i18n="mp.answerQrHint">Tunjukkan QR ini ke Tuan Rumah atau salin kode di bawah.</p>
+          <button id="btn-mp-copy-answer" class="btn btn-ghost btn-sm" data-i18n="mp.copyAnswer">Salin Balasan</button>
+        </div>
+        <textarea id="mp-answer-out" rows="2" readonly data-i18n-placeholder="mp.answerOutPlaceholder" placeholder="Kirim kode balasan ini kembali ke Tuan Rumah..." style="width: 100%;"></textarea>
+      </div>
+
+      <div class="uno-box-stage">
+        <div id="uno-box-3d" class="uno-box-3d" data-i18n-title="mp.boxTitle" title="Klik untuk membuka Kotak UNO (Khusus Tuan Rumah)">
+          <div class="uno-box-face">
+            <img id="uno-box-img" src="assets/vector-rebuild-img/sampul-depan-kotak.svg" alt="UNO Box" />
+          </div>
+        </div>
+        <div id="mp-box-cards-preview" class="mp-box-cards-preview hidden"></div>
+        <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+          <span style="font-size: 0.88rem; color: var(--text-muted);" data-i18n="mp.packChoice">Pilihan Paket Tuan Rumah:</span>
+          <select id="mp-packs">
+            <option value="both" selected data-i18n="mp.packsBoth">Kedua Paket (108)</option>
+            <option value="red" data-i18n="mp.packsRed">Paket Merah (54)</option>
+            <option value="blue" data-i18n="mp.packsBlue">Paket Biru (54)</option>
+          </select>
+          <span style="font-size: 0.88rem; color: var(--text-muted);" data-i18n="mp.voteCards">Pilih Jumlah Kartu Awal:</span>
+          <select id="mp-vote-cards" style="width: 76px;">
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+            <option value="5">5</option>
+            <option value="6">6</option>
+            <option value="7" selected>7</option>
+            <option value="8">8</option>
+            <option value="9">9</option>
+            <option value="10">10</option>
+            <option value="11">11</option>
+            <option value="12">12</option>
+            <option value="13">13</option>
+            <option value="14">14</option>
+            <option value="15">15</option>
+          </select>
+          <span id="mp-vote-result" style="font-size: 0.85rem; font-weight: 700; color: var(--accent, #fbd000);"></span>
+        </div>
+      </div>
+
+      <div id="mp-peers-list" class="log-box" style="margin-top: 10px;" data-i18n="mp.waiting">
+        Menunggu pemain lain bergabung...
+      </div>
+
+      <div style="margin-top: 16px; display: flex; justify-content: flex-end;">
+        <button id="btn-mp-start" class="btn btn-primary btn-lg" disabled data-i18n="mp.startBtn">Mulai Main Bersama</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       5. DEALER SELECTION SCREEN
+       ===================================================================== -->
+  <section id="screen-dealer" class="screen hidden">
+    <div class="panel" style="text-align: center;">
+      <div class="panel-header">
+        <h2 data-i18n="dealer.title">Penentuan Pembagi Kartu</h2>
+        <span style="color: var(--text-muted); font-size: 0.9rem;" data-i18n="dealer.subtitle">Pemain dengan nilai kartu tertinggi menjadi pembagi</span>
+      </div>
+      <div id="dealer-cards-grid" style="display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; margin: 20px 0;"></div>
+      <p id="dealer-status" style="font-weight: 700; min-height: 24px;"></p>
+      <div style="margin-top: 16px;">
+        <button id="btn-dealer-next" class="btn btn-primary btn-lg" data-i18n="common.continue">Lanjutkan</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       6. GAME TABLE SCREEN
+       ===================================================================== -->
+  <section id="screen-game" class="screen game-screen hidden">
+    <header class="table-topbar">
+      <div>
+        <strong>UNO</strong> • <span id="hud-round">Round 1</span> • <span id="hud-variation">Standard</span>
+      </div>
+      <div style="display: flex; gap: 8px; align-items: center;">
+        <span id="hud-mic-status" class="badge badge-bot hidden" data-i18n="game.micOff">Mic: Off</span>
+        <button id="btn-game-rules" class="btn btn-ghost btn-sm" data-i18n="game.rules">Aturan</button>
+        <button id="btn-game-quit" class="btn btn-ghost btn-sm" data-i18n="game.quit">Keluar</button>
+      </div>
+    </header>
+
+    <div id="opponents-row" class="opponents-row"></div>
+
+    <div class="table-center">
+      <div class="pile-box">
+        <button id="btn-draw-pile" class="draw-pile-btn" data-i18n-title="game.drawTitle" title="Ambil 1 kartu (boleh dilakukan kapan saja saat giliran Anda)">
+          <div id="draw-pile-stack" class="pile-stack"></div>
+        </button>
+        <span class="pile-label"><span data-i18n="game.drawPileLabel">DRAW</span> (<span id="hud-draw-count">0</span>)</span>
+      </div>
+
+      <div class="status-pill">
+        <div id="hud-color-dot" class="color-dot"></div>
+        <strong id="hud-color-name">RED</strong>
+        <span id="hud-direction" style="font-size: 0.85rem; color: var(--text-muted);">↻ Clockwise</span>
+        <span id="hud-turn-label" style="font-size: 0.85rem; color: var(--uno-yellow); font-weight: 700;">Your Turn</span>
+      </div>
+
+      <div class="pile-box">
+        <div id="discard-pile-stack" class="pile-stack"></div>
+        <span class="pile-label" data-i18n="game.discardPile">TUMPUKAN BUANG</span>
+      </div>
+    </div>
+
+    <div class="player-dock">
+      <div class="dock-controls">
+        <div>
+          <strong id="hud-player-name">You</strong>
+          <span style="color: var(--text-muted); font-size: 0.88rem;"><span data-i18n="game.scoreLabel"> • Skor: </span><strong id="hud-player-score">0</strong></span>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button id="btn-pass-turn" class="btn btn-ghost btn-sm hidden" data-i18n="game.passTurn">Lewati Giliran</button>
+          <button id="btn-call-uno" class="btn btn-warning btn-sm" data-i18n="game.unoBtn">UNO!</button>
+          <button id="btn-catch-uno" class="btn btn-primary btn-sm hidden" data-i18n="game.catchBtn">Tangkap!</button>
+        </div>
+      </div>
+      <div id="player-hand" class="hand-scroll"></div>
+      <div id="game-log" class="log-box"></div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       DIALOGS
+       ===================================================================== -->
+  <dialog id="dlg-settings">
+    <div class="panel-header">
+      <h2 data-i18n="settings.title">Pengaturan</h2>
+      <button class="btn btn-ghost btn-sm" onclick="this.closest('dialog').close()" data-i18n="common.close">Tutup</button>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 14px;">
+      <div class="field">
+        <label for="set-lang" data-i18n="settings.lang">Bahasa / Language</label>
+        <select id="set-lang">
+          <option value="id">Bahasa Indonesia</option>
+          <option value="en">English</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="set-visual-mode" data-i18n="settings.visual">Tampilan Kartu</label>
+        <select id="set-visual-mode">
+          <option value="vector" data-i18n="settings.visualVector">Mode Bawaan (Gambar Vektor)</option>
+          <option value="scanned" data-i18n="settings.visualScanned">Mode Khusus (Foto Kartu Asli)</option>
+        </select>
+      </div>
+      <div class="toggle-row">
+        <span data-i18n="settings.muted">Bisukan Efek Suara</span>
+        <input id="set-muted" type="checkbox" />
+      </div>
+      <div class="field">
+        <label for="set-volume" data-i18n="settings.volume">Volume Efek Suara</label>
+        <input id="set-volume" type="range" min="0" max="1" step="0.05" value="0.65" />
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="dlg-rules">
+    <div class="panel-header">
+      <h2 data-i18n="rules.title">Aturan Resmi UNO</h2>
+      <button class="btn btn-ghost btn-sm" onclick="this.closest('dialog').close()" data-i18n="common.close">Tutup</button>
+    </div>
+    <div class="tabs">
+      <button class="btn btn-sm btn-secondary" data-rule-tab="basics" data-i18n="rules.tabBasics">Dasar &amp; Poin</button>
+      <button class="btn btn-sm btn-ghost" data-rule-tab="actions" data-i18n="rules.tabActions">Kartu Aksi &amp; +4</button>
+      <button class="btn btn-sm btn-ghost" data-rule-tab="guides" data-i18n="rules.tabGuides">Kartu Panduan</button>
+    </div>
+    <div id="rules-content" style="font-size: 0.92rem; line-height: 1.5; max-height: 55vh; overflow-y: auto;"></div>
+  </dialog>
+
+  <dialog id="dlg-about">
+    <div class="panel-header">
+      <h2 data-i18n="about.title">Tentang Permainan</h2>
+      <button class="btn btn-ghost btn-sm" onclick="this.closest('dialog').close()" data-i18n="common.close">Tutup</button>
+    </div>
+    <div class="hero-badge" data-i18n="landing.badge" style="margin-bottom: 10px;">Edisi Digital • 2 Paket (108 Kartu)</div>
+    <p style="line-height: 1.55; color: var(--text-muted);" data-i18n-html="about.body">
+      <strong>UNO Edisi Digital — "Nomor 1 untuk Keseruan Keluarga!"</strong><br />
+      Permainan web statis yang dibangun dengan HTML, CSS, dan JavaScript. Dilengkapi aturan resmi 2 paket (108 kartu), lawan Bot cerdas, efek suara, deteksi suara "UNO!" lewat mikrofon, serta mode main bareng teman langsung dari peramban.
+    </p>
+  </dialog>
+
+  <dialog id="dlg-color-picker">
+    <h3 style="margin-top: 0;" data-i18n="color.title">Pilih Warna Bebas</h3>
+    <div id="color-picker-grid" class="color-picker-grid"></div>
+  </dialog>
+
+  <dialog id="dlg-wild4-challenge">
+    <h3 style="margin-top: 0;" data-i18n="wild4.title">Kartu Bebas Warna +4 Dimainkan!</h3>
+    <p id="wild4-desc" style="color: var(--text-muted);"></p>
+    <div id="wild4-reveal-hand" class="hand-scroll hidden"></div>
+    <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px;">
+      <button id="btn-wild4-accept" class="btn btn-ghost" data-i18n="wild4.accept">Terima (+4 Kartu)</button>
+      <button id="btn-wild4-challenge" class="btn btn-primary" data-i18n="wild4.challenge">Tantang!</button>
+    </div>
+  </dialog>
+
+  <dialog id="dlg-round-summary">
+    <h2 id="summary-title" style="margin-top: 0;" data-i18n="summary.roundOver">Ronde Selesai</h2>
+    <p id="summary-body"></p>
+    <div id="summary-scores" style="margin: 12px 0;"></div>
+    <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px;">
+      <button id="btn-next-round" class="btn btn-primary" data-i18n="summary.nextRound">Ronde Berikutnya</button>
+    </div>
+  </dialog>
+
+  <dialog id="dlg-qr-scanner">
+    <h2 style="margin-top: 0;" data-i18n="mp.qrTitle">Scan Kode QR</h2>
+    <video id="qr-video" playsinline autoplay muted></video>
+    <p id="qr-status" style="margin: 8px 0 0; font-size: 0.9rem; color: var(--text-muted);" data-i18n="mp.qrScanning">Arahkan kamera ke kode QR...</p>
+    <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px;">
+      <button id="btn-qr-close" class="btn btn-secondary" data-i18n="common.close">Tutup</button>
+    </div>
+  </dialog>
+
+  <script type="module" src="js/app.js?v=17"></script>
+</body>
+</html>

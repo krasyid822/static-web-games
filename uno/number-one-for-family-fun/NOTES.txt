@@ -1,0 +1,28 @@
+/btw boleh g numpuk kartu untuk yang sama? misal punya kartu 4 banyak langsung keluarkan semua
+ ┃
+ ┃   Tidak boleh menurut aturan resmi UNO (termasuk spesifikasi di AGENTS.md dan implementasi js/engine.js saat ini):
+ ┃   
+ ┃   • Aturan Resmi: Setiap giliran pemain hanya boleh memainkan 1 kartu. Menumpuk/membuang beberapa kartu dengan angka sama sekaligus (mis. langsung buang tiga kartu 4) adalah house rule
+ ┃   (aturan rumahan), bukan aturan resmi UNO.
+ ┃   • Pengecualian di 2 Pemain: Jika bermain 2 orang, memainkan Skip, Reverse, Draw 2, atau Wild Draw 4 memang membuat giliran langsung kembali ke kamu, tapi kartunya tetap dikeluarkan
+ ┃   satu per satu di giliran berturut-turut, bukan sekaligus.
+ ┃   
+ ┃   Kalau kamu ingin fitur numpuk kartu sama itu ada, nanti bisa ditambahkan sebagai opsi House Rule (mis. "Stack Same Number") di pengaturan mode permainan.
+
+ /btw oh berarti posisi dealer harusnya bukan dilakukan oleh sistem
+ ┃
+ ┃   Benar secara konsep permainannya — Dealer (Pembagi Kartu) memang adalah salah satu pemain, bukan pihak di luar pemain:
+ ┃   
+ ┃   1. Menurut aturan resmi (/.game-rules):
+ ┃       • Dealer ditentukan lewat undian 1 kartu antar-pemain (nilai tertinggi jadi Dealer).
+ ┃       • Peran utamanya adalah menentukan titik awal giliran (pemain di sebelah kiri Dealer bermain duluan, atau sebelah kanan jika kartu pembuka adalah Reverse) serta menjadi pihak yang
+ ┃       mengocok dan membagikan kartu.
+ ┃   2. Di edisi digital ini:
+ ┃       • Posisi Dealernya tetap dimiliki oleh salah satu pemain (hasil undian di layar Penentuan Pembagi Kartu), dan giliran pertama sudah mengikuti posisi pemain tersebut.              
+ ┃       • Tugas mengocok & membagikan kartu memang diotomatisasi oleh sistem agar adil dan privasi kartu tiap pemain terjaga (sesuai /.game-flow).
+ ┃       • Bedanya dengan main fisik saat ini: secara visual, belum ada tanda/lencana Dealer di kursi pemain yang terpilih dan animasi pembagian kartu masih keluar dari Tumpukan Ambil di
+ ┃       tengah meja (bukan dari posisi pemain Dealer).
+ ┃   
+ ┃   
+ ┃   Kalau mau terasa lebih nyata seperti main fisik, kita bisa tambahkan lencana Dealer di kursi pemain tersebut atau membuat animasi kocok/bagi kartu berasal dari arah posisi Dealer.
+ ┃ bukan lencana yang dibutuhkan, tapi dealer benar benar membagikan kartu manual.
