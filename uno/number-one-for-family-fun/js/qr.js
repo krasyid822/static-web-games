@@ -232,7 +232,7 @@ function createMatrix(version) {
   const pos = ALIGNMENT_POSITIONS[version];
   for (const r of pos) {
     for (const c of pos) {
-      if (isFunc[r][c]) continue;
+      if ((r <= 8 && c <= 8) || (r <= 8 && c >= size - 8) || (r >= size - 8 && c <= 8)) continue;
       for (let dr = -2; dr <= 2; dr++) {
         for (let dc = -2; dc <= 2; dc++) {
           const dist = Math.max(Math.abs(dr), Math.abs(dc));

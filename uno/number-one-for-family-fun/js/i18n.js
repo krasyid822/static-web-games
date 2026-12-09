@@ -78,7 +78,7 @@ const DICT = {
     'mp.leave': 'Keluar',
     'mp.name': 'Nama Tampilan Anda',
     'mp.connMode': 'Cara Terhubung',
-    'mp.createRoom': 'Buat Ruang (Tuan Rumah)',
+    'mp.createRoom': 'Buat Ruang',
     'mp.joinRoom': 'Gabung Ruang',
     'mp.btTitle': 'Bluetooth Web (Eksperimental)',
     'mp.hostHint': 'Bagikan Kode Undangan ini ke teman Anda, lalu tempel Kode Balasan dari teman di bawah:',
