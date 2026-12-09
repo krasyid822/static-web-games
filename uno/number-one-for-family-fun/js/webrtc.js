@@ -1,123 +1,37 @@
 /**
- * UNO Digital Edition — Serverless WebRTC P2P Manager (Host-as-Arbiter)
- * Uses manual SDP Offer/Answer exchange via base64 room codes (zero signaling server).
+ * UNO Digital Edition — WebRTC P2P Manager via PeerJS (Host-as-Arbiter)
+ * Uses short room codes (e.g. UNO-4829) over PeerJS Cloud signaling.
  */
 
 const RTC_CONFIG = {
   iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
 };
 
-function toBase64Url(bytes) {
-  let binary = '';
-  for (let i = 0; i < bytes.length; i++) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
+const PEER_PREFIX = 'uno-n1ff-';
 
-function fromBase64Url(str) {
-  let normalized = str.replace(/-/g, '+').replace(/_/g, '/');
-  while (normalized.length % 4 !== 0) {
-    normalized += '=';
-  }
-  const binary = atob(normalized);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  return bytes;
-}
-
-async function compressBytes(bytes) {
-  if (typeof CompressionStream === 'undefined') return null;
-  const cs = new CompressionStream('deflate-raw');
-  const writer = cs.writable.getWriter();
-  writer.write(bytes);
-  writer.close();
-  const buf = await new Response(cs.readable).arrayBuffer();
-  return new Uint8Array(buf);
-}
-
-async function decompressBytes(bytes) {
-  if (typeof DecompressionStream === 'undefined') {
-    throw new Error('Browser does not support DecompressionStream.');
-  }
-  const ds = new DecompressionStream('deflate-raw');
-  const writer = ds.writable.getWriter();
-  writer.write(bytes);
-  writer.close();
-  const buf = await new Response(ds.readable).arrayBuffer();
-  return new Uint8Array(buf);
-}
-
-function extractCodeFromInput(raw) {
-  const trimmed = String(raw || '').trim();
-  if (!trimmed) return '';
-  const match = trimmed.match(/(?:^|[?#&])(?:offer|answer)=([^&#\s]+)/i);
+function normalizeRoomCode(raw) {
+  let str = String(raw || '').trim();
+  const match = str.match(/(?:^|[?#&])room=([^&#\s]+)/i);
   if (match) {
-    return decodeURIComponent(match[1]);
+    str = decodeURIComponent(match[1]);
   }
-  return trimmed.replace(/\s+/g, '');
-}
-
-function normalizeSignal(data) {
-  if (data && (data.t === 'o' || data.t === 'a')) {
-    const type = data.t === 'o' ? 'offer' : 'answer';
-    return {
-      type,
-      peerId: data.p,
-      hostName: type === 'offer' ? data.n : undefined,
-      peerName: type === 'answer' ? data.n : undefined,
-      sdp: { type, sdp: data.s },
-    };
+  const clean = str.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^UNO/, '');
+  if (!clean || clean.length < 4) {
+    throw new Error('Kode ruang tidak valid. Masukkan 4 digit kode (mis. UNO-4829).');
   }
-  return data;
-}
-
-export async function encodeSignal(obj) {
-  const compact = {
-    t: obj.type === 'offer' ? 'o' : 'a',
-    p: obj.peerId,
-    n: obj.type === 'offer' ? obj.hostName : obj.peerName,
-    s: obj.sdp?.sdp || obj.sdp,
+  return {
+    display: `UNO-${clean}`,
+    peerId: `${PEER_PREFIX}${clean}`,
   };
-  const bytes = new TextEncoder().encode(JSON.stringify(compact));
-  try {
-    const compressed = await compressBytes(bytes);
-    if (compressed && compressed.length < bytes.length) {
-      return `z:${toBase64Url(compressed)}`;
-    }
-  } catch {
-    // Fall back to uncompressed base64url
-  }
-  return toBase64Url(bytes);
-}
-
-export async function decodeSignal(str) {
-  const cleaned = extractCodeFromInput(str);
-  if (!cleaned) {
-    throw new Error('Room code is empty. Please paste the full Offer/Answer code.');
-  }
-  try {
-    let jsonBytes;
-    if (cleaned.startsWith('z:')) {
-      const compressed = fromBase64Url(cleaned.slice(2));
-      jsonBytes = await decompressBytes(compressed);
-    } else {
-      jsonBytes = fromBase64Url(cleaned);
-    }
-    const parsed = JSON.parse(new TextDecoder().decode(jsonBytes));
-    return normalizeSignal(parsed);
-  } catch {
-    throw new Error('Invalid room code. Make sure you copied the complete Offer/Answer code without extra text.');
-  }
 }
 
 export class WebRTCManager {
   constructor({ onPeerMessage, onPeerConnected, onPeerDisconnected } = {}) {
     this.isHost = false;
-    this.peers = new Map(); // peerId -> { pc, dc, name, connected }
-    this.hostConnection = null; // For client: { pc, dc }
+    this.peer = null;
+    this.roomCode = '';
+    this.peers = new Map(); // peerId -> { conn, name, connected }
+    this.hostConn = null;
     this.onPeerMessage = onPeerMessage || (() => {});
     this.onPeerConnected = onPeerConnected || (() => {});
     this.onPeerDisconnected = onPeerDisconnected || (() => {});
@@ -127,165 +41,184 @@ export class WebRTCManager {
     return Boolean(navigator.bluetooth);
   }
 
-  /**
-   * Host creates an Offer code for a joining peer.
-   */
-  async createOffer(peerId, hostName = 'Host') {
+  async createRoom(hostName = 'Host') {
+    this.closeAll();
+    if (typeof window === 'undefined' || !window.Peer) {
+      throw new Error('PeerJS belum termuat. Periksa koneksi internet Anda.');
+    }
     this.isHost = true;
-    const pc = new RTCPeerConnection(RTC_CONFIG);
-    const dc = pc.createDataChannel('uno-game');
 
-    this._setupDataChannel(peerId, dc);
-    pc.onconnectionstatechange = () => {
-      if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed' || pc.connectionState === 'closed') {
-        const entry = this.peers.get(peerId);
-        if (entry && entry.connected) {
-          entry.connected = false;
-          this.onPeerDisconnected(peerId);
-        }
-      }
-    };
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const digits = String(Math.floor(1000 + Math.random() * 9000));
+      const peerId = `${PEER_PREFIX}${digits}`;
+      const display = `UNO-${digits}`;
 
-    const offer = await pc.createOffer();
-    await pc.setLocalDescription(offer);
-    await this._waitForIceComplete(pc);
-
-    this.peers.set(peerId, { pc, dc, name: `Player ${peerId}`, connected: false });
-    return await encodeSignal({ type: 'offer', peerId, hostName, sdp: pc.localDescription });
-  }
-
-  /**
-   * Host accepts the Answer code from the joining peer.
-   */
-  async acceptAnswer(answerCode) {
-    const data = await decodeSignal(answerCode);
-    if (data.type !== 'answer' || !data.peerId) {
-      throw new Error('Invalid Answer code.');
-    }
-    const entry = this.peers.get(data.peerId);
-    if (!entry) throw new Error('Peer slot not found.');
-    entry.name = data.peerName || entry.name;
-    await entry.pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
-  }
-
-  /**
-   * Client joins using Host's Offer code and returns an Answer code.
-   */
-  async joinWithOffer(offerCode, peerName = 'Player') {
-    this.isHost = false;
-    const data = await decodeSignal(offerCode);
-    if (data.type !== 'offer' || !data.sdp) {
-      throw new Error('Invalid Offer code.');
-    }
-
-    const pc = new RTCPeerConnection(RTC_CONFIG);
-    pc.ondatachannel = (event) => {
-      this._setupDataChannel('host', event.channel);
-      if (this.hostConnection) this.hostConnection.dc = event.channel;
-    };
-
-    await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
-    const answer = await pc.createAnswer();
-    await pc.setLocalDescription(answer);
-    await this._waitForIceComplete(pc);
-
-    this.hostConnection = { pc, dc: null, peerId: data.peerId };
-    return {
-      peerId: data.peerId,
-      hostName: data.hostName,
-      answerCode: await encodeSignal({ type: 'answer', peerId: data.peerId, peerName, sdp: pc.localDescription }),
-    };
-  }
-
-  _setupDataChannel(peerId, dc) {
-    dc.onopen = () => {
-      if (this.isHost) {
-        const entry = this.peers.get(peerId);
-        if (entry) {
-          entry.connected = true;
-          this.onPeerConnected(peerId, entry.name);
-        }
-      } else {
-        this.onPeerConnected('host', 'Host');
-      }
-    };
-    dc.onclose = () => {
-      if (this.isHost) {
-        const entry = this.peers.get(peerId);
-        if (entry && entry.connected) {
-          entry.connected = false;
-          this.onPeerDisconnected(peerId);
-        }
-      } else {
-        this.onPeerDisconnected('host');
-      }
-    };
-    dc.onmessage = (event) => {
       try {
-        const msg = JSON.parse(event.data);
-        this.onPeerMessage(peerId, msg);
-      } catch {
-        // Ignore malformed JSON
+        const peer = await new Promise((resolve, reject) => {
+          const p = new window.Peer(peerId, { config: RTC_CONFIG });
+          const timer = setTimeout(() => {
+            p.destroy();
+            reject(new Error('Timeout menghubungkan ke server signaling.'));
+          }, 10000);
+          p.on('open', () => {
+            clearTimeout(timer);
+            resolve(p);
+          });
+          p.on('error', (err) => {
+            clearTimeout(timer);
+            p.destroy();
+            reject(err);
+          });
+        });
+
+        this.peer = peer;
+        this.roomCode = display;
+        this.peer.on('connection', (conn) => this._handleIncomingPeer(conn));
+        return { code: display, hostName };
+      } catch (err) {
+        if (err?.type === 'unavailable-id' && attempt < 4) continue;
+        throw err;
       }
-    };
+    }
+    throw new Error('Gagal membuat kode ruang unik. Silakan coba lagi.');
   }
 
-  _waitForIceComplete(pc) {
-    return new Promise((resolve) => {
-      if (pc.iceGatheringState === 'complete') {
-        resolve();
-        return;
-      }
-      const timeout = setTimeout(resolve, 2500);
-      pc.onicegatheringstatechange = () => {
-        if (pc.iceGatheringState === 'complete') {
-          clearTimeout(timeout);
-          resolve();
-        }
-      };
+  _handleIncomingPeer(conn) {
+    const peerId = `p${this.peers.size + 2}`;
+    const name = String(conn.metadata?.name || `Player ${peerId}`).slice(0, 24);
+    const entry = { conn, name, connected: false };
+    this.peers.set(peerId, entry);
+
+    conn.on('open', () => {
+      entry.connected = true;
+      this.onPeerConnected(peerId, entry.name);
     });
+    conn.on('data', (data) => {
+      this.onPeerMessage(peerId, data);
+    });
+    const onDrop = () => {
+      if (entry.connected) {
+        entry.connected = false;
+        this.onPeerDisconnected(peerId);
+      }
+    };
+    conn.on('close', onDrop);
+    conn.on('error', onDrop);
+  }
+
+  async joinRoom(rawCode, peerName = 'Player') {
+    this.closeAll();
+    if (typeof window === 'undefined' || !window.Peer) {
+      throw new Error('PeerJS belum termuat. Periksa koneksi internet Anda.');
+    }
+    const { display, peerId: hostPeerId } = normalizeRoomCode(rawCode);
+    this.isHost = false;
+    this.roomCode = display;
+
+    const peer = await new Promise((resolve, reject) => {
+      const p = new window.Peer({ config: RTC_CONFIG });
+      const timer = setTimeout(() => {
+        p.destroy();
+        reject(new Error('Timeout menghubungkan ke server signaling.'));
+      }, 10000);
+      p.on('open', () => {
+        clearTimeout(timer);
+        resolve(p);
+      });
+      p.on('error', (err) => {
+        clearTimeout(timer);
+        p.destroy();
+        reject(err);
+      });
+    });
+
+    this.peer = peer;
+
+    const conn = await new Promise((resolve, reject) => {
+      const c = peer.connect(hostPeerId, {
+        reliable: true,
+        metadata: { name: peerName },
+      });
+      const timer = setTimeout(() => {
+        c.close();
+        reject(new Error(`Ruang ${display} tidak ditemukan atau Tuan Rumah belum siap.`));
+      }, 12000);
+      c.on('open', () => {
+        clearTimeout(timer);
+        resolve(c);
+      });
+      c.on('error', (err) => {
+        clearTimeout(timer);
+        reject(err);
+      });
+      peer.on('error', (err) => {
+        if (err?.type === 'peer-unavailable') {
+          clearTimeout(timer);
+          reject(new Error(`Ruang ${display} tidak ditemukan.`));
+        }
+      });
+    });
+
+    this.hostConn = conn;
+    conn.on('data', (data) => {
+      this.onPeerMessage('host', data);
+    });
+    const onDrop = () => {
+      this.onPeerDisconnected('host');
+    };
+    conn.on('close', onDrop);
+    conn.on('error', onDrop);
+
+    this.onPeerConnected('host', 'Host');
+    return { code: display };
   }
 
   sendToPeer(peerId, payload) {
     const entry = this.peers.get(peerId);
-    if (entry?.dc?.readyState === 'open') {
-      entry.dc.send(JSON.stringify(payload));
+    if (entry?.conn?.open) {
+      entry.conn.send(payload);
     }
   }
 
   broadcast(payload) {
-    const raw = JSON.stringify(payload);
     for (const entry of this.peers.values()) {
-      if (entry.dc?.readyState === 'open') {
-        entry.dc.send(raw);
+      if (entry.conn?.open) {
+        entry.conn.send(payload);
       }
     }
   }
 
   sendToHost(payload) {
-    if (this.hostConnection?.dc?.readyState === 'open') {
-      this.hostConnection.dc.send(JSON.stringify(payload));
+    if (this.hostConn?.open) {
+      this.hostConn.send(payload);
     }
   }
 
   closeAll() {
     for (const entry of this.peers.values()) {
       try {
-        entry.dc?.close();
-        entry.pc?.close();
+        entry.conn?.close();
       } catch {
         // Ignore
       }
     }
     this.peers.clear();
-    if (this.hostConnection) {
+    if (this.hostConn) {
       try {
-        this.hostConnection.dc?.close();
-        this.hostConnection.pc?.close();
+        this.hostConn.close();
       } catch {
         // Ignore
       }
-      this.hostConnection = null;
+      this.hostConn = null;
     }
+    if (this.peer) {
+      try {
+        this.peer.destroy();
+      } catch {
+        // Ignore
+      }
+      this.peer = null;
+    }
+    this.roomCode = '';
   }
 }

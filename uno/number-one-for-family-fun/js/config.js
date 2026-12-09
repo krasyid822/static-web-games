@@ -75,7 +75,7 @@ export const SPECIAL_ASSETS = {
 export function getCardAssetPath(card, visualMode = 'vector') {
   const dir = visualMode === 'scanned' ? 'assets/scanned-images' : 'assets/vector-rebuild-img';
   const ext = visualMode === 'scanned' ? 'avif' : 'svg';
-  const v = '?v=2';
+  const v = '?v=3';
 
   if (!card) {
     return `${dir}/${SPECIAL_ASSETS.cardBack}.${ext}${v}`;
@@ -110,7 +110,7 @@ export function getSpecialAssetPath(assetKey, visualMode = 'vector') {
   const dir = visualMode === 'scanned' ? 'assets/scanned-images' : 'assets/vector-rebuild-img';
   const ext = visualMode === 'scanned' ? 'avif' : 'svg';
   const fileName = SPECIAL_ASSETS[assetKey] || SPECIAL_ASSETS.cardBack;
-  return `${dir}/${fileName}.${ext}?v=2`;
+  return `${dir}/${fileName}.${ext}?v=3`;
 }
 
 /**

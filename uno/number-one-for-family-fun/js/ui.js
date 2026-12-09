@@ -7,7 +7,7 @@ import {
   getCardAssetPath,
   getSpecialAssetPath,
   formatCardLabel,
-} from './config.js';
+} from './config.js?v=22';
 import { getColorLabel, t } from './i18n.js';
 import { getCardRestPose, attachCardDragPhysics, clearActiveCardDrag } from './physics.js?v=19';
 

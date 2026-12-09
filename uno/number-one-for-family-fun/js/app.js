@@ -2,7 +2,7 @@
  * UNO Digital Edition — Main Application Controller
  */
 
-import { COLOR_HEX, PACK_COLORS, getCardAssetPath, getSpecialAssetPath } from './config.js';
+import { COLOR_HEX, PACK_COLORS, getCardAssetPath, getSpecialAssetPath } from './config.js?v=22';
 import { getLang, setLang, t, getColorLabel, applyTranslations } from './i18n.js';
 import {
   animateCardDrawAndFlip,
@@ -17,9 +17,9 @@ import {
 import { SoundManager, MicUnoDetector } from './audio.js';
 import { UnoEngine, validatePackConfig } from './engine.js';
 import { BotAI } from './bot.js';
-import { WebRTCManager } from './webrtc.js';
+import { WebRTCManager } from './webrtc.js?v=21';
 import { renderQRCode, isScannerSupported, startQRScanner } from './qr.js?v=20';
-import { showScreen, renderRulesTab, renderDealerDraws, renderGameTable } from './ui.js?v=19';
+import { showScreen, renderRulesTab, renderDealerDraws, renderGameTable } from './ui.js?v=22';
 
 const sound = new SoundManager();
 const SESSION_STORAGE_KEY = 'uno_active_session_v1';
@@ -336,10 +336,27 @@ document.getElementById('btn-sp-start').addEventListener('click', async () => {
 // ============================================================================
 // MULTIPLAYER LOBBY (WEBRTC + 3D BOX + VOTING)
 // ============================================================================
-document.getElementById('btn-mp-host').addEventListener('click', () => {
+document.getElementById('btn-mp-host').addEventListener('click', async () => {
   sound.click();
   document.getElementById('mp-host-panel').classList.remove('hidden');
   document.getElementById('mp-join-panel').classList.add('hidden');
+  const codeEl = document.getElementById('mp-room-code');
+  codeEl.textContent = '...';
+  try {
+    const hostName = document.getElementById('mp-name').value.trim() || 'Host';
+    const { code } = await rtc.createRoom(hostName);
+    codeEl.textContent = code;
+    const shareUrl = buildRoomShareUrl(code);
+    try {
+      renderQRCode(document.getElementById('mp-offer-qr'), shareUrl, { size: 220 });
+      document.getElementById('mp-offer-qr-wrap').classList.remove('hidden');
+    } catch {
+      document.getElementById('mp-offer-qr-wrap').classList.add('hidden');
+    }
+  } catch (err) {
+    codeEl.textContent = 'ERR';
+    alert(err.message);
+  }
 });
 
 document.getElementById('btn-mp-join-view').addEventListener('click', () => {
@@ -353,8 +370,8 @@ document.getElementById('btn-mp-bt').addEventListener('click', () => {
   alert(t('mp.btUnsupported'));
 });
 
-function buildOfferShareUrl(offerCode) {
-  return `${window.location.origin}${window.location.pathname}#offer=${encodeURIComponent(offerCode)}`;
+function buildRoomShareUrl(roomCode) {
+  return `${window.location.origin}${window.location.pathname}#room=${encodeURIComponent(roomCode)}`;
 }
 
 function flashButtonText(btn, tempText) {
@@ -367,7 +384,7 @@ function flashButtonText(btn, tempText) {
 
 let stopActiveScanner = null;
 
-async function openQRScanner(targetInputId) {
+async function openQRScanner(targetInputId, onScanned = null) {
   if (!isScannerSupported()) {
     alert(t('mp.qrUnsupported'));
     return;
@@ -384,6 +401,7 @@ async function openQRScanner(targetInputId) {
       document.getElementById(targetInputId).value = rawValue;
       dlg.close();
       stopActiveScanner = null;
+      onScanned?.(rawValue);
     },
     () => {
       status.textContent = t('mp.qrCameraError');
@@ -397,29 +415,20 @@ document.getElementById('btn-qr-close').addEventListener('click', () => {
   document.getElementById('dlg-qr-scanner').close();
 });
 
-document.getElementById('btn-mp-gen-offer').addEventListener('click', async () => {
-  const peerId = `p${rtc.peers.size + 2}`;
-  const hostName = document.getElementById('mp-name').value.trim() || 'Host';
-  const offer = await rtc.createOffer(peerId, hostName);
-  document.getElementById('mp-offer-out').value = offer;
-
-  const shareUrl = buildOfferShareUrl(offer);
-  try {
-    renderQRCode(document.getElementById('mp-offer-qr'), shareUrl, { size: 220 });
-    document.getElementById('mp-offer-qr-wrap').classList.remove('hidden');
-  } catch {
-    document.getElementById('mp-offer-qr-wrap').classList.add('hidden');
-  }
-  document.getElementById('btn-mp-share-offer').classList.remove('hidden');
+document.getElementById('btn-mp-copy-code').addEventListener('click', async (e) => {
+  const code = rtc.roomCode || document.getElementById('mp-room-code').textContent;
+  if (!code || code === '...' || code === '----') return;
+  await navigator.clipboard?.writeText(code);
+  flashButtonText(e.currentTarget, t('mp.codeCopied'));
 });
 
-document.getElementById('btn-mp-share-offer').addEventListener('click', async (e) => {
-  const offer = document.getElementById('mp-offer-out').value;
-  if (!offer) return;
-  const url = buildOfferShareUrl(offer);
+document.getElementById('btn-mp-share-room').addEventListener('click', async (e) => {
+  const code = rtc.roomCode || document.getElementById('mp-room-code').textContent;
+  if (!code || code === '...' || code === '----') return;
+  const url = buildRoomShareUrl(code);
   if (navigator.share) {
     try {
-      await navigator.share({ title: 'UNO Room', url });
+      await navigator.share({ title: `UNO Room ${code}`, url });
       return;
     } catch {
       // User cancelled or share failed; fall back to clipboard
@@ -429,51 +438,28 @@ document.getElementById('btn-mp-share-offer').addEventListener('click', async (e
   flashButtonText(e.currentTarget, t('mp.linkCopied'));
 });
 
-document.getElementById('btn-mp-copy-offer').addEventListener('click', async (e) => {
-  const val = document.getElementById('mp-offer-out').value;
-  if (!val) return;
-  await navigator.clipboard?.writeText(val);
-  flashButtonText(e.currentTarget, t('mp.codeCopied'));
+document.getElementById('btn-mp-scan-room').addEventListener('click', () => {
+  openQRScanner('mp-room-in', () => {
+    document.getElementById('btn-mp-join-room').click();
+  });
 });
 
-document.getElementById('btn-mp-scan-answer').addEventListener('click', () => {
-  openQRScanner('mp-answer-in');
-});
-
-document.getElementById('btn-mp-accept-answer').addEventListener('click', async () => {
+document.getElementById('btn-mp-join-room').addEventListener('click', async () => {
+  const btn = document.getElementById('btn-mp-join-room');
+  const statusEl = document.getElementById('mp-join-status');
+  const rawCode = document.getElementById('mp-room-in').value;
+  const name = document.getElementById('mp-name').value.trim() || t('common.player');
+  btn.disabled = true;
+  statusEl.textContent = 'Menghubungkan ke ruang...';
   try {
-    await rtc.acceptAnswer(document.getElementById('mp-answer-in').value);
-    document.getElementById('mp-answer-in').value = '';
+    const { code } = await rtc.joinRoom(rawCode, name);
+    statusEl.textContent = `Terhubung ke ruang ${code}!`;
   } catch (err) {
+    statusEl.textContent = '';
     alert(err.message);
+  } finally {
+    btn.disabled = false;
   }
-});
-
-document.getElementById('btn-mp-scan-offer').addEventListener('click', () => {
-  openQRScanner('mp-offer-in');
-});
-
-document.getElementById('btn-mp-create-answer').addEventListener('click', async () => {
-  try {
-    const name = document.getElementById('mp-name').value.trim() || t('common.player');
-    const res = await rtc.joinWithOffer(document.getElementById('mp-offer-in').value, name);
-    document.getElementById('mp-answer-out').value = res.answerCode;
-    try {
-      renderQRCode(document.getElementById('mp-answer-qr'), res.answerCode, { size: 220 });
-      document.getElementById('mp-answer-qr-wrap').classList.remove('hidden');
-    } catch {
-      document.getElementById('mp-answer-qr-wrap').classList.add('hidden');
-    }
-  } catch (err) {
-    alert(err.message);
-  }
-});
-
-document.getElementById('btn-mp-copy-answer').addEventListener('click', async (e) => {
-  const val = document.getElementById('mp-answer-out').value;
-  if (!val) return;
-  await navigator.clipboard?.writeText(val);
-  flashButtonText(e.currentTarget, t('mp.codeCopied'));
 });
 
 function renderMpBoxCardsPreview() {
@@ -1132,15 +1118,15 @@ applyTranslations();
 renderVoteResult();
 restoreSession();
 
-// Auto-fill invite code if opened via Share Link (#offer=...)
-if (window.location.hash.includes('offer=')) {
-  const match = window.location.hash.match(/offer=([^&]+)/);
+// Auto-fill room code if opened via Share Link (#room=...)
+if (window.location.hash.includes('room=')) {
+  const match = window.location.hash.match(/room=([^&]+)/);
   if (match && match[1]) {
-    const offerCode = decodeURIComponent(match[1]);
+    const roomCode = decodeURIComponent(match[1]);
     showScreen('screen-multiplayer');
     document.getElementById('mp-join-panel').classList.remove('hidden');
     document.getElementById('mp-host-panel').classList.add('hidden');
-    document.getElementById('mp-offer-in').value = offerCode;
+    document.getElementById('mp-room-in').value = roomCode;
     history.replaceState(null, '', window.location.pathname + window.location.search);
   }
 }

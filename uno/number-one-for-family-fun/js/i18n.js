@@ -151,8 +151,8 @@ const DICT = {
     'settings.title': 'Pengaturan',
     'settings.lang': 'Bahasa / Language',
     'settings.visual': 'Tampilan Kartu',
-    'settings.visualVector': 'Mode Bawaan (Gambar Vektor)',
-    'settings.visualScanned': 'Mode Khusus (Foto Kartu Asli)',
+    'settings.visualVector': 'Gambar Vektor',
+    'settings.visualScanned': 'Foto Kartu Asli',
     'settings.muted': 'Bisukan Efek Suara',
     'settings.volume': 'Volume Efek Suara',
 
@@ -370,8 +370,8 @@ const DICT = {
     'settings.title': 'Settings',
     'settings.lang': 'Language / Bahasa',
     'settings.visual': 'Visual & Media Assets',
-    'settings.visualVector': 'Default Mode (Vector SVG)',
-    'settings.visualScanned': 'Special Mode (Scanned Real Cards AVIF)',
+    'settings.visualVector': 'Vector SVG',
+    'settings.visualScanned': 'Scanned Real Cards',
     'settings.muted': 'Mute Sound Effects',
     'settings.volume': 'SFX Volume',
 

@@ -146,38 +146,27 @@
       </div>
 
       <div id="mp-host-panel" class="hidden" style="margin-bottom: 16px;">
-        <p style="margin: 0 0 8px; color: var(--text-muted); font-size: 0.9rem;" data-i18n="mp.hostHint">
-          Bagikan Kode Undangan ini ke teman Anda, lalu tempel Kode Balasan dari teman di bawah:
+        <p style="margin: 0 0 8px; color: var(--text-muted); font-size: 0.9rem;">
+          Bagikan Kode Ruang atau QR ini ke teman Anda:
         </p>
-        <div class="mp-action-row" style="margin-bottom: 10px;">
-          <button id="btn-mp-gen-offer" class="btn btn-secondary btn-sm" data-i18n="mp.genOffer">Buat Kode Undangan</button>
-          <button id="btn-mp-share-offer" class="btn btn-primary btn-sm hidden" data-i18n="mp.shareLink">Bagikan Link</button>
-          <button id="btn-mp-copy-offer" class="btn btn-ghost btn-sm" data-i18n="mp.copyOffer">Salin Kode</button>
+        <div class="mp-action-row" style="margin-bottom: 10px; align-items: center;">
+          <div id="mp-room-code" style="font-size: 1.5rem; font-weight: 800; letter-spacing: 0.08em; padding: 6px 14px; border-radius: 10px; background: rgba(255,255,255,0.08); border: 1px solid var(--border); color: var(--focus-ring);">----</div>
+          <button id="btn-mp-copy-code" class="btn btn-ghost btn-sm" data-i18n="mp.copyOffer">Salin Kode</button>
+          <button id="btn-mp-share-room" class="btn btn-primary btn-sm" data-i18n="mp.shareLink">Bagikan Link</button>
         </div>
         <div id="mp-offer-qr-wrap" class="qr-box hidden" style="margin-bottom: 10px;">
           <canvas id="mp-offer-qr"></canvas>
           <p class="qr-hint" data-i18n="mp.offerQrHint">Teman cukup scan QR ini dengan kamera HP untuk langsung bergabung.</p>
         </div>
-        <textarea id="mp-offer-out" rows="2" readonly data-i18n-placeholder="mp.offerPlaceholder" placeholder="Kode undangan akan muncul di sini..." style="width: 100%; margin-bottom: 8px;"></textarea>
-        <div class="mp-action-row">
-          <input id="mp-answer-in" type="text" data-i18n-placeholder="mp.answerInPlaceholder" placeholder="Tempel kode balasan dari teman di sini..." style="flex: 1; min-width: 180px;" />
-          <button id="btn-mp-scan-answer" class="btn btn-secondary btn-sm" data-i18n="mp.scanQr">Scan QR</button>
-          <button id="btn-mp-accept-answer" class="btn btn-success btn-sm" data-i18n="mp.connectPeer">Hubungkan Teman</button>
-        </div>
       </div>
 
       <div id="mp-join-panel" class="hidden" style="margin-bottom: 16px;">
         <div class="mp-action-row" style="margin-bottom: 8px;">
-          <input id="mp-offer-in" type="text" data-i18n-placeholder="mp.offerInPlaceholder" placeholder="Tempel kode undangan dari Tuan Rumah di sini..." style="flex: 1; min-width: 180px;" />
-          <button id="btn-mp-scan-offer" class="btn btn-secondary btn-sm" data-i18n="mp.scanQr">Scan QR</button>
-          <button id="btn-mp-create-answer" class="btn btn-primary btn-sm" data-i18n="mp.createAnswer">Gabung &amp; Buat Kode Balasan</button>
+          <input id="mp-room-in" type="text" placeholder="Masukkan kode ruang (mis. UNO-4829)..." style="flex: 1; min-width: 180px; text-transform: uppercase;" />
+          <button id="btn-mp-scan-room" class="btn btn-secondary btn-sm" data-i18n="mp.scanQr">Scan QR</button>
+          <button id="btn-mp-join-room" class="btn btn-primary btn-sm">Gabung</button>
         </div>
-        <div id="mp-answer-qr-wrap" class="qr-box hidden" style="margin-bottom: 10px;">
-          <canvas id="mp-answer-qr"></canvas>
-          <p class="qr-hint" data-i18n="mp.answerQrHint">Tunjukkan QR ini ke Tuan Rumah atau salin kode di bawah.</p>
-          <button id="btn-mp-copy-answer" class="btn btn-ghost btn-sm" data-i18n="mp.copyAnswer">Salin Balasan</button>
-        </div>
-        <textarea id="mp-answer-out" rows="2" readonly data-i18n-placeholder="mp.answerOutPlaceholder" placeholder="Kirim kode balasan ini kembali ke Tuan Rumah..." style="width: 100%;"></textarea>
+        <p id="mp-join-status" style="margin: 0; font-size: 0.88rem; color: var(--text-muted);"></p>
       </div>
 
       <div class="uno-box-stage">
@@ -389,6 +378,7 @@
     </div>
   </dialog>
 
-  <script type="module" src="js/app.js?v=20"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script type="module" src="js/app.js?v=22"></script>
 </body>
 </html>
