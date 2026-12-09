@@ -9,7 +9,7 @@ import {
   formatCardLabel,
 } from './config.js';
 import { getColorLabel, t } from './i18n.js';
-import { getCardRestPose, attachCardDragPhysics } from './physics.js';
+import { getCardRestPose, attachCardDragPhysics, clearActiveCardDrag } from './physics.js';
 
 export function showScreen(screenId) {
   document.querySelectorAll('.screen').forEach((el) => {
@@ -166,6 +166,7 @@ export function renderGameTable(engine, localPlayerIndex, visualMode, onPlayCard
   catchBtn.classList.toggle('hidden', !canCatch);
 
   const handEl = document.getElementById('player-hand');
+  clearActiveCardDrag();
   handEl.innerHTML = '';
   localPlayer.hand.forEach((card, idx) => {
     const playable = isMyTurn && engine.canPlayCard(localPlayerIndex, card.id);

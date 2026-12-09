@@ -130,6 +130,22 @@ export function animateCardFlight({
   requestAnimationFrame(step);
 }
 
+let activeDragCleanup = null;
+
+/**
+ * Cleans up any active lifted card clone (e.g. before re-rendering the player's hand).
+ */
+export function clearActiveCardDrag() {
+  if (activeDragCleanup) {
+    const fn = activeDragCleanup;
+    activeDragCleanup = null;
+    fn();
+  }
+  if (typeof document !== 'undefined') {
+    document.querySelectorAll('.uno-card.drag-clone').forEach((el) => el.remove());
+  }
+}
+
 /**
  * Attaches physics-based grab-and-drag ("cubit & geser") to a card in hand.
  * Supports tap/drag/flick to play (if playable) and horizontal drag to reorder any card.
@@ -153,6 +169,9 @@ export function attachCardDragPhysics(
   let longPressTimer = null;
   let longPressActive = false;
   let activePointerId = null;
+  let scrollingHand = false;
+  let scrollStartLeft = 0;
+  let scrollStartX = 0;
 
   const clearLongPress = () => {
     if (longPressTimer !== null) {
@@ -162,19 +181,27 @@ export function attachCardDragPhysics(
   };
 
   const startDragging = (pointerId) => {
-    if (dragging) return;
+    if (dragging || !cardEl.isConnected) return;
+    if (activeDragCleanup && activeDragCleanup !== cleanup) {
+      activeDragCleanup();
+    }
     dragging = true;
+    activeDragCleanup = cleanup;
     const rect = cardEl.getBoundingClientRect();
     cardEl.style.opacity = '0';
     clone = document.createElement('div');
-    clone.className = 'uno-card flying-card';
+    clone.className = 'uno-card flying-card drag-clone';
     clone.style.width = `${rect.width}px`;
     clone.style.left = `${rect.left}px`;
     clone.style.top = `${rect.top}px`;
     clone.innerHTML = `<img src="${imgSrc}" alt="" />`;
     document.body.appendChild(clone);
     if (pointerId !== null && pointerId !== undefined) {
-      cardEl.setPointerCapture?.(pointerId);
+      try {
+        cardEl.setPointerCapture?.(pointerId);
+      } catch {
+        // Ignore if pointer is no longer active on this element
+      }
     }
   };
 
@@ -186,8 +213,28 @@ export function attachCardDragPhysics(
     });
   };
 
+  const onWindowPointerUp = (e) => {
+    if (activePointerId !== null && e.pointerId !== activePointerId) return;
+    handleRelease(e);
+  };
+
+  const onWindowPointerCancel = (e) => {
+    if (activePointerId !== null && e.pointerId !== activePointerId) return;
+    cleanup();
+  };
+
+  const onWindowBlur = () => {
+    cleanup();
+  };
+
   const cleanup = () => {
     clearLongPress();
+    window.removeEventListener('pointerup', onWindowPointerUp);
+    window.removeEventListener('pointercancel', onWindowPointerCancel);
+    window.removeEventListener('blur', onWindowBlur);
+    if (activeDragCleanup === cleanup) {
+      activeDragCleanup = null;
+    }
     const dropEl = getDropTargetEl?.();
     dropEl?.classList.remove('drop-target-active');
     resetSiblings();
@@ -201,6 +248,7 @@ export function attachCardDragPhysics(
     longPressActive = false;
     isTouch = false;
     activePointerId = null;
+    scrollingHand = false;
   };
 
   cardEl.addEventListener('dragstart', (e) => e.preventDefault());
@@ -219,14 +267,22 @@ export function attachCardDragPhysics(
     vx = 0;
     vy = 0;
 
+    window.addEventListener('pointerup', onWindowPointerUp);
+    window.addEventListener('pointercancel', onWindowPointerCancel);
+    window.addEventListener('blur', onWindowBlur);
+
     if (!isTouch) {
       e.preventDefault();
-      cardEl.setPointerCapture?.(e.pointerId);
+      try {
+        cardEl.setPointerCapture?.(e.pointerId);
+      } catch {
+        // Ignore if pointer capture is unavailable
+      }
     } else {
       clearLongPress();
       longPressTimer = setTimeout(() => {
         longPressTimer = null;
-        if (started && !dragging) {
+        if (started && !dragging && cardEl.isConnected) {
           longPressActive = true;
           navigator.vibrate?.(15);
           startDragging(activePointerId);
@@ -235,12 +291,19 @@ export function attachCardDragPhysics(
             clone.style.boxShadow = '0 22px 40px rgba(0, 0, 0, 0.65)';
           }
         }
-      }, 280);
+      }, 350);
     }
   });
 
   cardEl.addEventListener('pointermove', (e) => {
     if (!started) return;
+    if (scrollingHand) {
+      const handEl = getHandEl?.();
+      if (handEl) {
+        handEl.scrollLeft = scrollStartLeft - (e.clientX - scrollStartX);
+      }
+      return;
+    }
     const now = performance.now();
     const dt = Math.max(0.008, (now - lastTime) / 1000);
     vx = (e.clientX - lastX) / dt;
@@ -252,11 +315,20 @@ export function attachCardDragPhysics(
     const dx = e.clientX - startX;
     const dy = e.clientY - startY;
 
-    if (!dragging && Math.hypot(dx, dy) >= 10) {
+    if (!dragging && Math.hypot(dx, dy) >= 8) {
       clearLongPress();
       if (isTouch) {
-        if (dy < -12 && Math.abs(dy) > Math.abs(dx) * 1.2) {
+        if (dy < -16 && Math.abs(dy) > Math.abs(dx) * 1.4) {
           startDragging(e.pointerId);
+        } else if (Math.abs(dx) >= Math.abs(dy)) {
+          const handEl = getHandEl?.();
+          scrollingHand = true;
+          scrollStartLeft = handEl?.scrollLeft || 0;
+          scrollStartX = e.clientX;
+          if (handEl) {
+            handEl.scrollLeft = scrollStartLeft - (e.clientX - scrollStartX);
+          }
+          return;
         } else {
           started = false;
           isTouch = false;
@@ -317,6 +389,10 @@ export function attachCardDragPhysics(
 
   const handleRelease = (e) => {
     clearLongPress();
+    if (scrollingHand) {
+      cleanup();
+      return;
+    }
     if (!started) return;
     started = false;
     if (!dragging) {
@@ -419,6 +495,9 @@ export function attachCardDragPhysics(
 
   cardEl.addEventListener('pointerup', handleRelease);
   cardEl.addEventListener('pointercancel', cleanup);
+  cardEl.addEventListener('lostpointercapture', () => {
+    if (dragging) cleanup();
+  });
 }
 
 /**
@@ -533,6 +612,10 @@ export function attachDrawPileDragPhysics(drawBtnEl, { getCardBackSrc, canDraw, 
 
   const handleRelease = (e) => {
     clearLongPress();
+    if (scrollingHand) {
+      cleanup();
+      return;
+    }
     if (!started) return;
     started = false;
     if (!dragging) {
