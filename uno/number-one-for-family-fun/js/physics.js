@@ -149,6 +149,34 @@ export function attachCardDragPhysics(
   let vy = 0;
   let currentRot = 0;
   let clone = null;
+  let isTouch = false;
+  let longPressTimer = null;
+  let longPressActive = false;
+  let activePointerId = null;
+
+  const clearLongPress = () => {
+    if (longPressTimer !== null) {
+      clearTimeout(longPressTimer);
+      longPressTimer = null;
+    }
+  };
+
+  const startDragging = (pointerId) => {
+    if (dragging) return;
+    dragging = true;
+    const rect = cardEl.getBoundingClientRect();
+    cardEl.style.opacity = '0';
+    clone = document.createElement('div');
+    clone.className = 'uno-card flying-card';
+    clone.style.width = `${rect.width}px`;
+    clone.style.left = `${rect.left}px`;
+    clone.style.top = `${rect.top}px`;
+    clone.innerHTML = `<img src="${imgSrc}" alt="" />`;
+    document.body.appendChild(clone);
+    if (pointerId !== null && pointerId !== undefined) {
+      cardEl.setPointerCapture?.(pointerId);
+    }
+  };
 
   const resetSiblings = () => {
     const handEl = getHandEl?.();
@@ -159,6 +187,7 @@ export function attachCardDragPhysics(
   };
 
   const cleanup = () => {
+    clearLongPress();
     const dropEl = getDropTargetEl?.();
     dropEl?.classList.remove('drop-target-active');
     resetSiblings();
@@ -169,13 +198,19 @@ export function attachCardDragPhysics(
     cardEl.style.opacity = '';
     dragging = false;
     started = false;
+    longPressActive = false;
+    isTouch = false;
+    activePointerId = null;
   };
 
   cardEl.addEventListener('dragstart', (e) => e.preventDefault());
+  cardEl.addEventListener('contextmenu', (e) => e.preventDefault());
 
   cardEl.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
-    e.preventDefault();
+    isTouch = e.pointerType === 'touch';
+    activePointerId = e.pointerId;
+    longPressActive = false;
     started = true;
     dragging = false;
     startX = lastX = e.clientX;
@@ -183,7 +218,25 @@ export function attachCardDragPhysics(
     lastTime = performance.now();
     vx = 0;
     vy = 0;
-    cardEl.setPointerCapture?.(e.pointerId);
+
+    if (!isTouch) {
+      e.preventDefault();
+      cardEl.setPointerCapture?.(e.pointerId);
+    } else {
+      clearLongPress();
+      longPressTimer = setTimeout(() => {
+        longPressTimer = null;
+        if (started && !dragging) {
+          longPressActive = true;
+          navigator.vibrate?.(15);
+          startDragging(activePointerId);
+          if (clone) {
+            clone.style.transform = 'translate3d(0px, -8px, 0) scale(1.12)';
+            clone.style.boxShadow = '0 22px 40px rgba(0, 0, 0, 0.65)';
+          }
+        }
+      }, 280);
+    }
   });
 
   cardEl.addEventListener('pointermove', (e) => {
@@ -200,16 +253,19 @@ export function attachCardDragPhysics(
     const dy = e.clientY - startY;
 
     if (!dragging && Math.hypot(dx, dy) >= 10) {
-      dragging = true;
-      const rect = cardEl.getBoundingClientRect();
-      cardEl.style.opacity = '0';
-      clone = document.createElement('div');
-      clone.className = 'uno-card flying-card';
-      clone.style.width = `${rect.width}px`;
-      clone.style.left = `${rect.left}px`;
-      clone.style.top = `${rect.top}px`;
-      clone.innerHTML = `<img src="${imgSrc}" alt="" />`;
-      document.body.appendChild(clone);
+      clearLongPress();
+      if (isTouch) {
+        if (dy < -12 && Math.abs(dy) > Math.abs(dx) * 1.2) {
+          startDragging(e.pointerId);
+        } else {
+          started = false;
+          isTouch = false;
+          activePointerId = null;
+          return;
+        }
+      } else {
+        startDragging(e.pointerId);
+      }
     }
 
     if (dragging && clone) {
@@ -260,6 +316,7 @@ export function attachCardDragPhysics(
   });
 
   const handleRelease = (e) => {
+    clearLongPress();
     if (!started) return;
     started = false;
     if (!dragging) {
@@ -475,6 +532,7 @@ export function attachDrawPileDragPhysics(drawBtnEl, { getCardBackSrc, canDraw, 
   });
 
   const handleRelease = (e) => {
+    clearLongPress();
     if (!started) return;
     started = false;
     if (!dragging) {

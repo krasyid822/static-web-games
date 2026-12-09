@@ -314,13 +314,14 @@ select option {
   pointer-events: none;
 }
 
-#player-hand .uno-card,
 #draw-pile-stack {
   touch-action: none;
   cursor: grab;
 }
 
 #player-hand .uno-card {
+  touch-action: pan-x;
+  cursor: grab;
   transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease, filter 0.16s ease;
 }
 
@@ -331,7 +332,7 @@ select option {
 
 .uno-card.playable {
   cursor: pointer;
-  touch-action: none;
+  touch-action: pan-x;
   box-shadow: 0 0 0 2px #fff, 0 10px 22px rgba(0, 0, 0, 0.6);
 }
 
@@ -654,6 +655,8 @@ select option {
   align-items: flex-end;
   gap: 8px;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
   padding: 16px 8px 6px;
   min-height: 150px;
 }
