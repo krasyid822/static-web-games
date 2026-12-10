@@ -38,6 +38,10 @@ export class WebRTCManager {
     this._recreatingRoom = false;
     this._closing = false;
     this._reconnectTimer = null;
+    this._heartbeatInterval = null;
+    this._heartbeatTimeout = null;
+    this._iceDisconnectTimer = null;
+    this._guestDropHandler = null;
     this.onPeerMessage = onPeerMessage || (() => {});
     this.onPeerConnected = onPeerConnected || (() => {});
     this.onPeerDisconnected = onPeerDisconnected || (() => {});
@@ -63,8 +67,16 @@ export class WebRTCManager {
         }
       };
       window.addEventListener('online', checkHostHealth);
+      window.addEventListener('offline', () => {
+        if (!this.isHost && this.hostConn && !this._closing && this._guestDropHandler) {
+          this._guestDropHandler('offline');
+        }
+      });
       document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') checkHostHealth();
+        if (document.visibilityState === 'visible') {
+          checkHostHealth();
+          this._probeHostConnection();
+        }
       });
     }
   }
@@ -210,6 +222,10 @@ export class WebRTCManager {
       this.onPeerConnected(peerId, entry.name);
     });
     conn.on('data', (data) => {
+      if (data?.type === '__ping') {
+        if (conn.open) conn.send({ type: '__pong', t: data.t });
+        return;
+      }
       this.onPeerMessage(peerId, data);
     });
     const onDrop = () => {
@@ -278,6 +294,11 @@ export class WebRTCManager {
 
     this.hostConn = conn;
     conn.on('data', (data) => {
+      if (this._heartbeatTimeout) {
+        clearTimeout(this._heartbeatTimeout);
+        this._heartbeatTimeout = null;
+      }
+      if (data?.type === '__pong') return;
       if (data?.type === '__welcome') {
         this.localPeerId = data.peerId;
         return;
@@ -285,23 +306,39 @@ export class WebRTCManager {
       this.onPeerMessage('host', data);
     });
     let dropped = false;
-    const onDrop = () => {
+    const onDrop = (reason = 'host') => {
       if (dropped || this._closing) return;
       dropped = true;
+      this._clearGuestTimers();
+      this._guestDropHandler = null;
       this.hostConn = null;
-      this.onPeerDisconnected('host');
+      this.onPeerDisconnected('host', reason);
     };
-    conn.on('close', onDrop);
-    conn.on('error', onDrop);
-    peer.on('close', onDrop);
+    this._guestDropHandler = onDrop;
+    const dropWithReason = () => onDrop(navigator.onLine === false ? 'offline' : 'host');
+    conn.on('close', dropWithReason);
+    conn.on('error', dropWithReason);
+    peer.on('close', dropWithReason);
     if (conn.peerConnection) {
       conn.peerConnection.addEventListener('iceconnectionstatechange', () => {
         const state = conn.peerConnection?.iceConnectionState;
         if (state === 'failed' || state === 'closed') {
-          onDrop();
+          dropWithReason();
+        } else if (state === 'disconnected') {
+          clearTimeout(this._iceDisconnectTimer);
+          this._iceDisconnectTimer = setTimeout(() => {
+            const current = conn.peerConnection?.iceConnectionState;
+            if (current === 'disconnected' || current === 'failed' || current === 'closed') {
+              dropWithReason();
+            }
+          }, 4000);
+        } else if (state === 'connected' || state === 'completed') {
+          clearTimeout(this._iceDisconnectTimer);
+          this._iceDisconnectTimer = null;
         }
       });
     }
+    this._heartbeatInterval = setInterval(() => this._probeHostConnection(), 4000);
 
     this.onPeerConnected('host', 'Host');
     return { code: display };
@@ -328,9 +365,39 @@ export class WebRTCManager {
     }
   }
 
+  _clearGuestTimers() {
+    clearInterval(this._heartbeatInterval);
+    this._heartbeatInterval = null;
+    clearTimeout(this._heartbeatTimeout);
+    this._heartbeatTimeout = null;
+    clearTimeout(this._iceDisconnectTimer);
+    this._iceDisconnectTimer = null;
+  }
+
+  _probeHostConnection() {
+    if (this.isHost || !this.hostConn || this._closing || !this._guestDropHandler) return;
+    if (!this.hostConn.open) {
+      this._guestDropHandler(navigator.onLine === false ? 'offline' : 'host');
+      return;
+    }
+    try {
+      this.hostConn.send({ type: '__ping', t: Date.now() });
+    } catch {
+      this._guestDropHandler('host');
+      return;
+    }
+    if (!this._heartbeatTimeout) {
+      this._heartbeatTimeout = setTimeout(() => {
+        this._guestDropHandler?.(navigator.onLine === false ? 'offline' : 'host');
+      }, 5000);
+    }
+  }
+
   closeAll() {
     this._closing = true;
     clearTimeout(this._reconnectTimer);
+    this._clearGuestTimers();
+    this._guestDropHandler = null;
     this._hostingActive = false;
     for (const entry of this.peers.values()) {
       try {

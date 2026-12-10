@@ -124,6 +124,7 @@ const DICT = {
     'mp.micAgree': '<strong>Sepakati Mode Mikrofon "UNO!"</strong> (Wajib jika semua pemain setuju)',
     'mp.needPlayersForVar': 'Variasi ini membutuhkan tepat {n} pemain.',
     'mp.hostDisconnected': 'Koneksi ke Tuan Rumah terputus. Masukkan kode ruang untuk bergabung kembali.',
+    'mp.networkDisconnected': 'Koneksi internet Anda terputus. Periksa jaringan lalu masukkan kode ruang untuk bergabung kembali.',
     'mp.roomExpired': 'Kode ruang kadaluwarsa, memperbarui...',
 
     // Dealer Selection
@@ -375,6 +376,7 @@ const DICT = {
     'mp.micAgree': '<strong>Agree on Microphone "UNO!" Mode</strong> (Required if all players agree)',
     'mp.needPlayersForVar': 'This variation requires exactly {n} players.',
     'mp.hostDisconnected': 'Connection to Host was lost. Enter the room code to reconnect.',
+    'mp.networkDisconnected': 'Your internet connection was lost. Check your network and enter the room code to reconnect.',
     'mp.roomExpired': 'Room code expired, refreshing...',
 
     // Dealer Selection

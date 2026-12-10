@@ -45,6 +45,8 @@ let mpFieldVotes = Object.fromEntries(Object.keys(LOBBY_VOTE_FIELDS).map((k) => 
 let mpLobbyState = {};
 let mpMicVotes = new Map();
 let mpAllMicAgreed = false;
+let mpContinueOutVotes = new Map();
+let mpContinueOutAgreed = false;
 let mpBoxSplashActive = false;
 let isWild4RevealOpen = false;
 let pendingWild4Continue = null;
@@ -70,6 +72,7 @@ function serializeEngine(eng = engine) {
     roundNumber: eng.roundNumber,
     roundFinishOrder: eng.roundFinishOrder,
     lastRoundSummary: eng.lastRoundSummary,
+    lastPlayMeta: eng.lastPlayMeta,
     logs: eng.logs,
     roomCode: activeRoomCode || rtc.roomCode || '',
   };
@@ -321,7 +324,15 @@ function applySnapshot(snapshot) {
         }
       }
     } else {
-      const fromRect = getPlayerTargetRect(actorIdx);
+      const playedIdx =
+        engine.lastPlayMeta?.cardId === newDiscard.id && engine.lastPlayMeta?.playerIndex === actorIdx
+          ? engine.lastPlayMeta.cardIndex
+          : null;
+      const slotEl =
+        playedIdx !== null && actorIdx !== localPlayerIndex
+          ? getOpponentCardSlotEl(actorIdx, playedIdx)
+          : null;
+      const fromRect = slotEl ? slotEl.getBoundingClientRect() : getPlayerTargetRect(actorIdx, playedIdx);
       const discardRect = document.getElementById('discard-pile-stack')?.getBoundingClientRect();
       const pose = getCardRestPose(newDiscard.id);
       const toRect = discardRect
@@ -332,28 +343,33 @@ function applySnapshot(snapshot) {
             height: discardRect.height,
           }
         : null;
-      if (fromRect && toRect) {
+      if ((slotEl || fromRect) && toRect) {
         lastAnimatedDiscardId = newDiscard.id;
         animated = true;
-        sound.playCard();
-        animateCardFlight({
-          imgSrc: getCardAssetPath(newDiscard, visualMode),
-          fromRect,
-          toRect,
-          targetRot: pose.rot,
-          arcHeight: 65,
-          onLand: () => {
-            announceActionCard(newDiscard, actorIdx, engine.activeColor, skipVictim);
-            if (grewIdx !== -1) {
-              const delta = engine.players[grewIdx].hand.length - (prevCounts[grewIdx] ?? 0);
-              if (delta > 0) {
-                runDrawAnimation(grewIdx, delta);
-                return;
+        if (slotEl) slotEl.classList.add('is-pulling');
+        setTimeout(() => {
+          const actualFromRect = slotEl?.getBoundingClientRect() || fromRect;
+          if (slotEl) slotEl.style.opacity = '0';
+          sound.playCard();
+          animateCardFlight({
+            imgSrc: getCardAssetPath(newDiscard, visualMode),
+            fromRect: actualFromRect,
+            toRect,
+            targetRot: pose.rot,
+            arcHeight: 65,
+            onLand: () => {
+              announceActionCard(newDiscard, actorIdx, engine.activeColor, skipVictim);
+              if (grewIdx !== -1) {
+                const delta = engine.players[grewIdx].hand.length - (prevCounts[grewIdx] ?? 0);
+                if (delta > 0) {
+                  runDrawAnimation(grewIdx, delta);
+                  return;
+                }
               }
-            }
-            refreshTable();
-          },
-        });
+              refreshTable();
+            },
+          });
+        }, slotEl ? 220 : 0);
       }
     }
   } else if (grewIdx !== -1) {
@@ -488,7 +504,7 @@ function updateHostRoomCodeUI(code) {
   }
 }
 
-function handleGuestDisconnected() {
+function handleGuestDisconnected(reason = 'host') {
   const lastCode = activeRoomCode || rtc.roomCode || '';
   clearTimeout(botTimer);
   micDetector.stop();
@@ -504,7 +520,8 @@ function handleGuestDisconnected() {
   showMpStep('mp-step-join');
   document.getElementById('btn-mp-start')?.classList.add('hidden');
   document.getElementById('mp-room-in').value = lastCode;
-  document.getElementById('mp-join-status').textContent = t('mp.hostDisconnected');
+  document.getElementById('mp-join-status').textContent =
+    reason === 'offline' ? t('mp.networkDisconnected') : t('mp.hostDisconnected');
 }
 
 const rtc = new WebRTCManager({
@@ -521,6 +538,7 @@ const rtc = new WebRTCManager({
     }
     if (rtc.isHost) {
       broadcastMicVoteState();
+      broadcastContinueOutVoteState();
       broadcastLobbyVotes();
     }
     if (isMultiplayer && isMpHost && engine) {
@@ -535,9 +553,9 @@ const rtc = new WebRTCManager({
       }
     }
   },
-  onPeerDisconnected: (peerId) => {
+  onPeerDisconnected: (peerId, reason) => {
     if (!rtc.isHost && peerId === 'host') {
-      handleGuestDisconnected();
+      handleGuestDisconnected(reason);
       return;
     }
     renderMpPeerAvatars();
@@ -574,6 +592,13 @@ const rtc = new WebRTCManager({
       mpAllMicAgreed = Boolean(msg.allAgreed);
       const statusEl = document.getElementById('mp-mic-status');
       if (statusEl) statusEl.textContent = `${msg.agreedCount}/${msg.totalPlayers}`;
+    } else if (msg.type === 'continue_out_vote' && rtc.isHost) {
+      mpContinueOutVotes.set(peerId, Boolean(msg.agree));
+      broadcastContinueOutVoteState();
+    } else if (msg.type === 'continue_out_vote_sync' && !rtc.isHost) {
+      mpContinueOutAgreed = Boolean(msg.allAgreed);
+      const statusEl = document.getElementById('mp-continue-out-status');
+      if (statusEl) statusEl.textContent = `${msg.agreedCount}/${msg.totalPlayers}`;
     } else if (msg.type === 'sync' && !isMpHost) {
       isMultiplayer = true;
       const inTable2 = msg.snapshot2?.players?.some((p) => p.id === rtc.localPeerId);
@@ -595,13 +620,15 @@ const rtc = new WebRTCManager({
 
       if (targetEng === engine) {
         if (msg.action === 'play') {
-          const playedCard = targetEng.players[pIdx]?.hand.find((c) => c.id === msg.cardId);
+          const playedIdx = targetEng.players[pIdx]?.hand.findIndex((c) => c.id === msg.cardId) ?? -1;
+          const playedCard = playedIdx >= 0 ? targetEng.players[pIdx].hand[playedIdx] : null;
+          const slotEl = playedIdx >= 0 ? getOpponentCardSlotEl(pIdx, playedIdx) : null;
           const draw2Victim = playedCard?.type === 'draw2' ? targetEng._nextActiveIndex(pIdx, 1) : null;
           const skipVictim = playedCard?.type === 'skip' ? targetEng._nextActiveIndex(pIdx, 1) : null;
-          const seatRect = getPlayerTargetRect(pIdx);
+          const seatRect = getPlayerTargetRect(pIdx, playedIdx >= 0 ? playedIdx : null);
           const discardRect = document.getElementById('discard-pile-stack')?.getBoundingClientRect();
           const playRes = targetEng.playCard(pIdx, msg.cardId, msg.chosenColor);
-          if (playRes.ok && playedCard && seatRect && discardRect) {
+          if (playRes.ok && playedCard && (slotEl || seatRect) && discardRect) {
             const pose = getCardRestPose(playedCard.id);
             const toRect = {
               left: discardRect.left + pose.dx,
@@ -609,31 +636,36 @@ const rtc = new WebRTCManager({
               width: discardRect.width,
               height: discardRect.height,
             };
-            sound.playCard();
-            animateCardFlight({
-              imgSrc: getCardAssetPath(playedCard, visualMode),
-              fromRect: seatRect,
-              toRect,
-              targetRot: pose.rot,
-              arcHeight: 70,
-              onLand: () => {
-                announceActionCard(playedCard, pIdx, msg.chosenColor, skipVictim);
-                if (playRes.playerFinished) {
-                  sound.win();
-                  showSideOverlay({
-                    title: t('overlay.finishedRank', { rank: playRes.rank }),
-                    subtitle: targetEng.players[pIdx]?.name || '',
-                    accentColor: '#22c55e',
-                    holdMs: 1500,
-                  });
-                }
-                if (draw2Victim !== null) {
-                  animateMultiDraw(draw2Victim, 2, () => refreshTable());
-                } else {
-                  refreshTable();
-                }
-              },
-            });
+            slotEl?.classList.add('is-pulling');
+            setTimeout(() => {
+              const fromRect = slotEl?.getBoundingClientRect() || seatRect;
+              if (slotEl) slotEl.style.opacity = '0';
+              sound.playCard();
+              animateCardFlight({
+                imgSrc: getCardAssetPath(playedCard, visualMode),
+                fromRect,
+                toRect,
+                targetRot: pose.rot,
+                arcHeight: 70,
+                onLand: () => {
+                  announceActionCard(playedCard, pIdx, msg.chosenColor, skipVictim);
+                  if (playRes.playerFinished) {
+                    sound.win();
+                    showSideOverlay({
+                      title: t('overlay.finishedRank', { rank: playRes.rank }),
+                      subtitle: targetEng.players[pIdx]?.name || '',
+                      accentColor: '#22c55e',
+                      holdMs: 1500,
+                    });
+                  }
+                  if (draw2Victim !== null) {
+                    animateMultiDraw(draw2Victim, 2, () => refreshTable());
+                  } else {
+                    refreshTable();
+                  }
+                },
+              });
+            }, slotEl ? 220 : 0);
             return;
           }
           refreshTable();
@@ -681,7 +713,7 @@ const rtc = new WebRTCManager({
         } else if (msg.action === 'wild4') {
           const offenderIndex = targetEng.pendingWild4?.offenderIndex ?? localPlayerIndex;
           const challengerIndex = targetEng.pendingWild4?.challengerIndex ?? pIdx;
-          const res = targetEng.respondToWild4(Boolean(msg.challenge));
+          const res = targetEng.respondToWild4(Boolean(msg.challenge), pIdx);
           if (res.ok) {
             const target = res.challenged && res.guilty ? offenderIndex : challengerIndex;
             const count = res.challenged && !res.guilty ? 6 : 4;
@@ -700,7 +732,7 @@ const rtc = new WebRTCManager({
       else if (msg.action === 'catch' && targetEng.catchWindow) {
         targetEng.catchPlayer(pIdx, targetEng.catchWindow.targetIndex);
       } else if (msg.action === 'wild4') {
-        targetEng.respondToWild4(Boolean(msg.challenge));
+        targetEng.respondToWild4(Boolean(msg.challenge), pIdx);
       } else if (msg.action === 'reorder') {
         const hand = targetEng.players[pIdx]?.hand;
         if (hand && msg.fromIndex >= 0 && msg.toIndex >= 0 && msg.fromIndex < hand.length && msg.toIndex < hand.length) {
@@ -1212,6 +1244,12 @@ function resetLobbyVotes() {
     if (statusEl) statusEl.textContent = '';
   }
   mpLobbyState = {};
+  mpContinueOutVotes.clear();
+  mpContinueOutAgreed = false;
+  const continueOutEl = document.getElementById('mp-continue-out');
+  if (continueOutEl) continueOutEl.checked = false;
+  const continueOutStatus = document.getElementById('mp-continue-out-status');
+  if (continueOutStatus) continueOutStatus.textContent = '0/1';
 }
 
 function updateMpValidation() {
@@ -1267,6 +1305,21 @@ function broadcastMicVoteState() {
   rtc.broadcast({ type: 'mic_vote_sync', agreedCount, totalPlayers, allAgreed: mpAllMicAgreed });
 }
 
+function broadcastContinueOutVoteState() {
+  if (!rtc.isHost) return;
+  const connectedPeers = Array.from(rtc.peers.values()).filter((p) => p.connected).length;
+  const totalPlayers = 1 + connectedPeers;
+  let agreedCount = 0;
+  if (mpContinueOutVotes.get('host')) agreedCount++;
+  for (const [peerId, entry] of rtc.peers.entries()) {
+    if (entry.connected && mpContinueOutVotes.get(peerId)) agreedCount++;
+  }
+  mpContinueOutAgreed = agreedCount === totalPlayers && totalPlayers >= 2;
+  const statusEl = document.getElementById('mp-continue-out-status');
+  if (statusEl) statusEl.textContent = `${agreedCount}/${totalPlayers}`;
+  rtc.broadcast({ type: 'continue_out_vote_sync', agreedCount, totalPlayers, allAgreed: mpContinueOutAgreed });
+}
+
 for (const [fieldKey, cfg] of Object.entries(LOBBY_VOTE_FIELDS)) {
   document.getElementById(cfg.elId)?.addEventListener('change', (e) => {
     sound.click();
@@ -1288,6 +1341,16 @@ document.getElementById('mp-mic-agree')?.addEventListener('change', (e) => {
     broadcastMicVoteState();
   } else {
     rtc.sendToHost({ type: 'mic_vote', agree });
+  }
+});
+
+document.getElementById('mp-continue-out')?.addEventListener('change', (e) => {
+  const agree = Boolean(e.target.checked);
+  if (rtc.isHost) {
+    mpContinueOutVotes.set('host', agree);
+    broadcastContinueOutVoteState();
+  } else {
+    rtc.sendToHost({ type: 'continue_out_vote', agree });
   }
 });
 
@@ -1349,6 +1412,7 @@ document.getElementById('btn-mp-start').addEventListener('click', () => {
     scoringMode,
     challengeLimit,
     micMode: mpAllMicAgreed,
+    continueAfterOut: mpContinueOutAgreed,
   });
   engineTable2 = null;
   if (partnersTournament && players.length === 8) {
@@ -1423,7 +1487,14 @@ document.getElementById('btn-dealer-next').addEventListener('click', () => {
 // ============================================================================
 // GAME TABLE ACTIONS & BOT LOOP
 // ============================================================================
-function getPlayerTargetRect(playerIndex) {
+function getOpponentCardSlotEl(playerIndex, cardIndex) {
+  if (cardIndex == null || cardIndex < 0) return null;
+  return document.querySelector(
+    `#opponents-row .opponent-seat[data-player-index="${playerIndex}"] .mini-card-back[data-card-index="${cardIndex}"]`
+  );
+}
+
+function getPlayerTargetRect(playerIndex, cardIndex = null) {
   if (playerIndex === localPlayerIndex) {
     return document.getElementById('player-hand')?.getBoundingClientRect();
   }
@@ -1431,8 +1502,11 @@ function getPlayerTargetRect(playerIndex) {
   if (byData) {
     const miniCards = byData.querySelectorAll('.opponent-hand-fan .mini-card-back');
     if (miniCards.length > 0) {
-      const midCard = miniCards[Math.floor(miniCards.length / 2)];
-      const r = midCard.getBoundingClientRect();
+      const targetCard =
+        cardIndex !== null && miniCards[cardIndex]
+          ? miniCards[cardIndex]
+          : miniCards[Math.floor(miniCards.length / 2)];
+      const r = targetCard.getBoundingClientRect();
       if (r.width > 0 && r.height > 0) return r;
     }
     const fanEl = byData.querySelector('.opponent-hand-fan');
@@ -2011,7 +2085,7 @@ function refreshTable() {
     return;
   }
 
-  if (engine.phase === 'playing' && engine.currentPlayerIndex !== localPlayerIndex) {
+  if ((!isMultiplayer || isMpHost) && engine.phase === 'playing' && engine.currentPlayerIndex !== localPlayerIndex) {
     const active = engine.players[engine.currentPlayerIndex];
     if (active.isBot || active.disconnected) {
       clearTimeout(botTimer);

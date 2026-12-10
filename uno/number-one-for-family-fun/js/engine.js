@@ -147,7 +147,9 @@ export class UnoEngine {
     this.roundNumber = 0;
     this.roundFinishOrder = [];
     this.lastRoundSummary = null;
+    this.lastPlayMeta = null;
     this.pendingReshuffleCount = 0;
+    this.lastPlayMeta = null;
     this.logs = [];
   }
 
@@ -228,6 +230,7 @@ export class UnoEngine {
     this.catchWindow = null;
     this.roundFinishOrder = [];
     this.lastRoundSummary = null;
+    this.lastPlayMeta = null;
 
     if (this.config.partnersTournament && this.roster) {
       const assign = getPartnersTournamentAssignment(this.roster.length, this.roundNumber);
@@ -422,6 +425,12 @@ export class UnoEngine {
 
     const player = this.players[playerIndex];
     const cardIdx = player.hand.findIndex((c) => c.id === cardId);
+    this.lastPlayMeta = {
+      playerIndex,
+      cardId,
+      cardIndex: cardIdx,
+      handSizeBefore: player.hand.length,
+    };
     const prevColor = this.activeColor;
     const hadMatchingColor = this.hasMatchingColorInHand(playerIndex, prevColor);
 
@@ -541,20 +550,25 @@ export class UnoEngine {
    * Resolves Wild Draw 4 Challenge.
    * @param {boolean} challenge - true if next player challenges, false if they accept drawing 4.
    */
-  respondToWild4(challenge) {
+  respondToWild4(challenge, actorIndex = null) {
     if (this.phase !== 'awaiting_wild4_challenge' || !this.pendingWild4) {
       return { ok: false };
     }
     const { offenderIndex, challengerIndex, wasIllegal } = this.pendingWild4;
+    if (actorIndex !== null && actorIndex !== challengerIndex) {
+      return { ok: false };
+    }
     const offender = this.players[offenderIndex];
     const challenger = this.players[challengerIndex];
 
     this.phase = 'playing';
     this.pendingWild4 = null;
-    this.catchWindow = null;
 
     if (!challenge) {
       this._drawCardsInternal(challengerIndex, 4);
+      if (this.catchWindow?.targetIndex === offenderIndex && (offender.hand.length !== 1 || offender.unoCalled)) {
+        this.catchWindow = null;
+      }
       this.addLog(t('log.acceptedWild4', { name: challenger.name }));
       this.currentPlayerIndex = this.isTwoPlayerRules
         ? offenderIndex
@@ -564,11 +578,15 @@ export class UnoEngine {
 
     if (wasIllegal) {
       this._drawCardsInternal(offenderIndex, 4);
+      this.catchWindow = null;
       this.addLog(t('log.challengeSuccess', { offender: offender.name }));
       this.currentPlayerIndex = challengerIndex;
       return { ok: true, challenged: true, guilty: true };
     } else {
       this._drawCardsInternal(challengerIndex, 6);
+      if (this.catchWindow?.targetIndex === offenderIndex && (offender.hand.length !== 1 || offender.unoCalled)) {
+        this.catchWindow = null;
+      }
       this.addLog(t('log.challengeFail', { offender: offender.name, challenger: challenger.name }));
       this.currentPlayerIndex = this.isTwoPlayerRules
         ? offenderIndex
@@ -714,8 +732,15 @@ export class UnoEngine {
       this.phase = 'match_over';
     }
 
-    // Rotate dealer to next active player for next round
-    this.dealerIndex = this._nextActiveIndex(this.dealerIndex, 1);
+    // Rotate dealer to next non-eliminated player for next round
+    const total = this.players.length;
+    for (let step = 1; step <= total; step++) {
+      const nextDealer = (this.dealerIndex + this.direction * step + total * 2) % total;
+      if (!this.players[nextDealer].eliminated) {
+        this.dealerIndex = nextDealer;
+        break;
+      }
+    }
 
     this.lastRoundSummary = {
       roundNumber: this.roundNumber,
