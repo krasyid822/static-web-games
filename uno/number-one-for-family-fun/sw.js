@@ -1,4 +1,4 @@
-const CACHE_NAME = 'uno-n1ff-v1';
+const CACHE_NAME = 'uno-n1ff-v5';
 
 const CORE_ASSETS = [
   './',

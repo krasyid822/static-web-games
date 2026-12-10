@@ -148,9 +148,9 @@ You may choose **not** to play a playable card from your hand. If so, you must d
 
 * **Sensors Integration:** Memanfaatkan seluruh sensor standar perangkat secara maksimal agar simulasi terasa hidup dan nyata (contoh: **mikrofon** untuk mendeteksi suara pemain yang meneriakkan *"UNO"* dan menentukan siapa yang paling cepat secara real-time). Deteksi suara menggunakan **Web Speech API (`SpeechRecognition`)** bila didukung browser, dengan alternatif **deteksi lonjakan amplitudo mikrofon** untuk kompatibilitas offline/lintas browser. Mikrofon bersifat **wajib** apabila semua pemain sepakat bermain menggunakan mode mikrofon saat setup; jika tidak, mekanisme **UNO**, **Self-Catch**, dan **Catch Window** menggunakan tombol UI **"UNO"** & **"Catch!"** (tombol UI tetap tersedia sebagai fallback).
 * **Connectivity (Kombinasi):**
-  * **WebRTC (P2P Serverless):** Jalur multiplayer utama di browser (web statis GitHub Pages) menggunakan pertukaran SDP Offer/Answer secara manual melalui QR code / kode room (**100% serverless** tanpa signaling server) dengan topologi **Host-as-Arbiter**.
+  * **WebRTC (P2P):** Jalur multiplayer utama di browser (web statis GitHub Pages) menggunakan **WebRTC P2P melalui PeerJS Cloud signaling server** dengan kode room singkat & QR code dengan topologi **Host-as-Arbiter**.
   * **Disconnect & Reconnect:** Pemain yang terputus koneksinya sementara digantikan oleh **Bot** dengan indikator visual yang jelas di UI, dan dapat bergabung kembali (*reconnect*) ke host untuk mengambil alih kursinya kembali.
-  * **Bluetooth:** Target eksperimental / native wrapper untuk komunikasi multiplayer lokal (mengingat keterbatasan Web Bluetooth API di browser yang tidak mendukung mode *peripheral/advertising*).
+  * **Bluetooth:** Disembunyikan dari UI hingga ada dukungan resmi Web Bluetooth API (*peripheral/advertising*) dari pihak Chromium (target eksperimental / native wrapper).
   * **Mode Offline (Bot AI):** Bermain tanpa koneksi jaringan maupun pemain lain.
 * **Core Tech Stack:** Dibangun menggunakan **HTML, CSS, dan JavaScript**.
 * **Visual & Media Assets:**
@@ -175,7 +175,7 @@ You may choose **not** to play a playable card from your hand. If so, you must d
           * **Challenge UNO** (termasuk pengaturan *point limit* eliminasi).
        3. Pemilihan paket kartu (sampul merah, sampul biru, atau keduanya), jumlah kartu awal (standar resmi **7 kartu**, dapat dikustomisasi), dan opsi **Mode Mikrofon**, lalu langsung masuk ke permainan.
    * **B. Play with Friends (Multiplayer / Pemain Nyata):**
-     * Masuk ke **Room Setup** dengan pilihan **Create Room** atau **Join Room** melalui **WebRTC** (QR code / kode room), dengan opsi **Bluetooth** eksperimental bila didukung perangkat/wrapper.
+     * Masuk ke **Room Setup** dengan pilihan **Create Room** atau **Join Room** melalui **WebRTC** (QR code / kode room). Opsi **Bluetooth** disembunyikan hingga ada dukungan resmi dari pihak Chromium.
      * Setelah pemain terhubung (2–10 pemain), berlanjut ke:
        1. **Game Variation, Scoring & Mic Setup** (ditentukan oleh host atau melalui voting room):
           * **Standard** (otomatis menerapkan *Two Players Special Rules* jika total pemain = 2) + pilihan **Scoring Mode** (*Standard Win Condition* vs *Alternative Scoring*).

@@ -10,6 +10,8 @@ export class SoundManager {
     this.ctx = null;
     this.muted = false;
     this.volume = 1;
+    this._bgmTimer = null;
+    this._bgmStep = 0;
     this._loadPrefs();
   }
 
@@ -49,6 +51,7 @@ export class SoundManager {
 
   setMuted(muted) {
     this.muted = Boolean(muted);
+    if (this.muted) this.stopLandingBgm();
     this._savePrefs();
   }
 
@@ -121,11 +124,68 @@ export class SoundManager {
     this._tone(165, 0.22, 'sawtooth', 0.28, 0.11);
   }
 
+  penaltyHit(step = 1) {
+    this._tone(190 + Math.min(step, 8) * 48, 0.085, 'triangle', 0.32, 0);
+    this._tone(380 + Math.min(step, 8) * 65, 0.055, 'sawtooth', 0.14, 0.015);
+  }
+
+  guilty() {
+    this._tone(290, 0.12, 'sawtooth', 0.26, 0);
+    this._tone(220, 0.14, 'sawtooth', 0.28, 0.1);
+    this._tone(155, 0.26, 'sawtooth', 0.3, 0.22);
+  }
+
+  innocent() {
+    this._tone(523.25, 0.1, 'triangle', 0.24, 0);
+    this._tone(659.25, 0.1, 'triangle', 0.24, 0.08);
+    this._tone(783.99, 0.18, 'sine', 0.28, 0.16);
+  }
+
   win() {
     const notes = [523.25, 659.25, 783.99, 1046.5];
     notes.forEach((f, idx) => {
       this._tone(f, 0.22, 'triangle', 0.3, idx * 0.09);
     });
+  }
+
+  startLandingBgm() {
+    if (this.muted || this._bgmTimer) return;
+    const ctx = this._ensureCtx();
+    if (!ctx) return;
+
+    // 16-step Cmaj7 - Am7 - Fmaj7 - G7 arpeggio/bass loop
+    const melody = [
+      261.63, 329.63, 392.0, 493.88,
+      220.0, 261.63, 329.63, 392.0,
+      174.61, 220.0, 261.63, 329.63,
+      196.0, 246.94, 293.66, 349.23,
+    ];
+    const bass = [130.81, 110.0, 87.31, 98.0];
+
+    const playStep = () => {
+      if (this.muted) {
+        this.stopLandingBgm();
+        return;
+      }
+      const c = this._ensureCtx();
+      if (!c || c.state !== 'running') return;
+      const step = this._bgmStep % melody.length;
+      if (step % 4 === 0) {
+        this._tone(bass[(step / 4) % bass.length], 0.55, 'triangle', 0.055, 0);
+      }
+      this._tone(melody[step], 0.34, 'sine', 0.06, 0);
+      this._bgmStep = (this._bgmStep + 1) % melody.length;
+    };
+
+    playStep();
+    this._bgmTimer = setInterval(playStep, 420);
+  }
+
+  stopLandingBgm() {
+    if (this._bgmTimer) {
+      clearInterval(this._bgmTimer);
+      this._bgmTimer = null;
+    }
   }
 }
 

@@ -3,7 +3,7 @@
  * Card Configuration, 2-Pack (108-card) Specification & Asset Mapping
  */
 
-import { getColorLabel, t } from './i18n.js';
+import { getColorLabel, t } from './i18n.js?v=2';
 
 export const COLORS = ['red', 'blue', 'yellow', 'green'];
 

@@ -11,14 +11,14 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="assets/icons/icon.svg" />
   <link rel="apple-touch-icon" href="assets/icons/icon.svg" />
-  <link rel="stylesheet" href="css/styles.css?v=18" />
+  <link rel="stylesheet" href="css/styles.css?v=26" />
 </head>
 <body>
   <!-- =====================================================================
        1. LANDING SCREEN
        ===================================================================== -->
   <section id="screen-landing" class="screen">
-    <div class="panel hero">
+    <div class="hero">
       <h1>UNO</h1>
       <p data-i18n="landing.subtitle">Nomor 1 untuk Keseruan Keluarga! Main luring melawan Bot cerdas atau ajak teman bermain langsung.</p>
       <div class="hero-actions">
@@ -68,7 +68,7 @@
       <div class="form-grid">
         <div class="field">
           <label for="sp-name" data-i18n="sp.name">Nama Anda</label>
-          <input id="sp-name" type="text" value="You" maxlength="16" />
+          <input id="sp-name" type="text" value="" placeholder="You" maxlength="16" />
         </div>
         <div class="field">
           <label for="sp-players" data-i18n="sp.players">Jumlah Pemain (2–10)</label>
@@ -87,7 +87,21 @@
           <select id="sp-variation">
             <option value="standard" selected data-i18n="sp.varStandard">UNO Standar</option>
             <option value="partners" data-i18n="sp.varPartners">Berpasangan (4 Pemain)</option>
+            <option value="partners_tournament_4" data-i18n="sp.varPartnersT4">Turnamen Berpasangan (4 Pemain • 12 Ronde)</option>
+            <option value="partners_tournament_8" data-i18n="sp.varPartnersT8">Turnamen Berpasangan (8 Pemain • 2 Meja • 28 Ronde)</option>
             <option value="challenge" data-i18n="sp.varChallenge">UNO Tantangan (Gugur)</option>
+          </select>
+        </div>
+        <div id="sp-challenge-limit-field" class="field hidden">
+          <label for="sp-challenge-limit" data-i18n="sp.challengeLimit">Batas Poin Gugur</label>
+          <input id="sp-challenge-limit" type="number" min="100" max="2000" step="50" value="500" />
+        </div>
+        <div id="sp-partner-field" class="field hidden">
+          <label for="sp-partner-select" data-i18n="sp.partnerSelect">Pasangan Tim Anda</label>
+          <select id="sp-partner-select">
+            <option value="2" selected>Bot 2 (P1 &amp; P3 vs P2 &amp; P4)</option>
+            <option value="1">Bot 1 (P1 &amp; P2 vs P3 &amp; P4)</option>
+            <option value="3">Bot 3 (P1 &amp; P4 vs P2 &amp; P3)</option>
           </select>
         </div>
         <div class="field">
@@ -119,6 +133,10 @@
         <span data-i18n-html="sp.micMode"><strong>Mode Mikrofon "UNO!"</strong> (Ucapkan "UNO" alih-alih tekan tombol)</span>
         <input id="sp-mic" type="checkbox" />
       </div>
+      <div class="toggle-row" style="margin-top: 10px;">
+        <span data-i18n-html="sp.continueAfterOut"><strong>Lanjut Sampai 1 Tersisa</strong> (Jangan langsung tutup ronde saat ada pemain habis kartu)</span>
+        <input id="sp-continue-out" type="checkbox" />
+      </div>
 
       <p id="sp-validation-msg" style="color: var(--uno-yellow); font-size: 0.9rem; margin: 12px 0 0;"></p>
 
@@ -142,14 +160,14 @@
         <div class="form-grid" style="margin-bottom: 16px;">
           <div class="field">
             <label for="mp-name" data-i18n="mp.name">Nama Tampilan Anda</label>
-            <input id="mp-name" type="text" value="Player" maxlength="16" />
+            <input id="mp-name" type="text" value="" placeholder="Player" maxlength="16" />
           </div>
           <div class="field">
             <label data-i18n="mp.connMode">Cara Terhubung</label>
             <div style="display: flex; gap: 8px; flex-wrap: wrap;">
               <button id="btn-mp-host" class="btn btn-primary btn-sm" data-i18n="mp.createRoom">Buat Ruang</button>
               <button id="btn-mp-join-view" class="btn btn-secondary btn-sm" data-i18n="mp.joinRoom">Gabung Ruang</button>
-              <button id="btn-mp-bt" class="btn btn-ghost btn-sm" data-i18n-title="mp.btTitle" title="Bluetooth Web (Eksperimental)">Bluetooth</button>
+              <button id="btn-mp-bt" class="btn btn-ghost btn-sm hidden" data-i18n-title="mp.btTitle" title="Bluetooth Web (Eksperimental)">Bluetooth</button>
             </div>
           </div>
         </div>
@@ -183,27 +201,24 @@
 
       <div id="mp-step-lobby" class="hidden">
         <div class="uno-box-stage">
-          <div id="uno-box-3d" class="uno-box-3d" data-i18n-title="mp.boxTitle" title="Klik untuk membuka Kotak UNO (Khusus Tuan Rumah)">
-            <div class="uno-box-face">
-              <img id="uno-box-img" src="assets/vector-rebuild-img/sampul-depan-kotak.svg" alt="UNO Box" />
-            </div>
-          </div>
-          <div id="mp-box-cards-preview" class="mp-box-cards-preview hidden"></div>
           <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
             <span style="font-size: 0.88rem; color: var(--text-muted);" data-i18n="mp.packChoice">Pilihan Paket Tuan Rumah:</span>
             <select id="mp-packs">
-              <option value="both" selected data-i18n="mp.packsBoth">Kedua Paket (108)</option>
+              <option value="" selected>==PILIH==</option>
+              <option value="both" data-i18n="mp.packsBoth">Kedua Paket (108)</option>
               <option value="red" data-i18n="mp.packsRed">Paket Merah (54)</option>
               <option value="blue" data-i18n="mp.packsBlue">Paket Biru (54)</option>
             </select>
+            <span id="mp-vote-status-packs" style="font-size: 0.82rem; font-weight: 700; color: var(--accent, #fbd000);"></span>
             <span style="font-size: 0.88rem; color: var(--text-muted);" data-i18n="mp.voteCards">Pilih Jumlah Kartu Awal:</span>
-            <select id="mp-vote-cards" style="width: 76px;">
+            <select id="mp-vote-cards" style="min-width: 110px;">
+              <option value="" selected>==PILIH==</option>
               <option value="2">2</option>
               <option value="3">3</option>
               <option value="4">4</option>
               <option value="5">5</option>
               <option value="6">6</option>
-              <option value="7" selected>7</option>
+              <option value="7">7</option>
               <option value="8">8</option>
               <option value="9">9</option>
               <option value="10">10</option>
@@ -219,12 +234,79 @@
 
         <div id="mp-peers-avatars" class="peers-avatars" style="margin-top: 14px;"></div>
 
+        <div class="form-grid" style="margin-top: 14px;">
+          <div class="field">
+            <label for="mp-variation" data-i18n="sp.variation">Variasi Permainan</label>
+            <select id="mp-variation">
+              <option value="" selected>==PILIH==</option>
+              <option value="standard" data-i18n="sp.varStandard">UNO Standar</option>
+              <option value="partners" data-i18n="sp.varPartners">Berpasangan (4 Pemain)</option>
+              <option value="partners_tournament_4" data-i18n="sp.varPartnersT4">Turnamen Berpasangan (4 Pemain • 12 Ronde)</option>
+              <option value="partners_tournament_8" data-i18n="sp.varPartnersT8">Turnamen Berpasangan (8 Pemain • 2 Meja • 28 Ronde)</option>
+              <option value="challenge" data-i18n="sp.varChallenge">UNO Tantangan (Gugur)</option>
+            </select>
+            <span id="mp-vote-status-variation" style="font-size: 0.82rem; font-weight: 700; color: var(--accent, #fbd000);"></span>
+          </div>
+          <div class="field">
+            <label for="mp-scoring" data-i18n="sp.scoring">Cara Hitung Poin</label>
+            <select id="mp-scoring">
+              <option value="" selected>==PILIH==</option>
+              <option value="standard" data-i18n="sp.scoreStandard">Standar (Pertama 500 Poin Menang)</option>
+              <option value="alternative" data-i18n="sp.scoreAlt">Alternatif (Poin Terendah saat 500 Menang)</option>
+            </select>
+            <span id="mp-vote-status-scoring" style="font-size: 0.82rem; font-weight: 700; color: var(--accent, #fbd000);"></span>
+          </div>
+          <div id="mp-challenge-limit-field" class="field hidden">
+            <label for="mp-challenge-limit" data-i18n="sp.challengeLimit">Batas Poin Gugur</label>
+            <input id="mp-challenge-limit" type="number" min="100" max="2000" step="50" value="" placeholder="500" />
+            <span id="mp-vote-status-challengeLimit" style="font-size: 0.82rem; font-weight: 700; color: var(--accent, #fbd000);"></span>
+          </div>
+          <div id="mp-partner-field" class="field hidden">
+            <label for="mp-partner-select" data-i18n="sp.partnerSelect">Pasangan Tim Anda</label>
+            <select id="mp-partner-select">
+              <option value="" selected>==PILIH==</option>
+              <option value="2">P1 &amp; P3 vs P2 &amp; P4</option>
+              <option value="1">P1 &amp; P2 vs P3 &amp; P4</option>
+              <option value="3">P1 &amp; P4 vs P2 &amp; P3</option>
+            </select>
+            <span id="mp-vote-status-partnerSlot" style="font-size: 0.82rem; font-weight: 700; color: var(--accent, #fbd000);"></span>
+          </div>
+          <div class="field">
+            <label for="mp-mindraw" data-i18n="sp.minDraw">Sisa Minimal Tumpukan Ambil</label>
+            <input id="mp-mindraw" type="number" min="4" max="30" value="" placeholder="10" />
+            <span id="mp-vote-status-minDraw" style="font-size: 0.82rem; font-weight: 700; color: var(--accent, #fbd000);"></span>
+          </div>
+        </div>
+
+        <div class="toggle-row" style="margin-top: 12px;">
+          <span data-i18n-html="mp.micAgree"><strong>Sepakati Mode Mikrofon "UNO!"</strong> (Wajib jika semua pemain setuju)</span>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <span id="mp-mic-status" style="font-size: 0.82rem; color: var(--text-muted);">0/1</span>
+            <input id="mp-mic-agree" type="checkbox" />
+          </div>
+        </div>
+        <p id="mp-validation-msg" style="color: var(--uno-yellow); font-size: 0.9rem; margin: 10px 0 0;"></p>
+
         <div style="margin-top: 16px; display: flex; justify-content: flex-end;">
           <button id="btn-mp-start" class="btn btn-primary btn-lg" disabled data-i18n="mp.startBtn">Mulai Main Bersama</button>
         </div>
       </div>
     </div>
   </section>
+
+  <div id="mp-box-splash" class="mp-box-splash hidden" aria-hidden="true">
+    <div class="mp-box-splash-inner">
+      <div class="uno-box-stage">
+        <div id="uno-box-3d" class="uno-box-3d">
+          <div class="uno-box-face">
+            <img id="uno-box-img" src="assets/vector-rebuild-img/sampul-depan-kotak.svg" alt="UNO Box" />
+          </div>
+        </div>
+        <div id="mp-box-cards-preview" class="mp-box-cards-preview hidden"></div>
+      </div>
+      <p id="mp-box-splash-label" class="mp-box-splash-label"></p>
+    </div>
+  </div>
 
   <!-- =====================================================================
        5. DEALER SELECTION SCREEN
@@ -290,7 +372,7 @@
         </div>
         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
           <button id="btn-pass-turn" class="btn btn-ghost btn-sm hidden" data-i18n="game.passTurn">Lewati Giliran</button>
-          <button id="btn-call-uno" class="btn btn-warning btn-sm" data-i18n="game.unoBtn">UNO!</button>
+          <button id="btn-call-uno" class="btn btn-warning btn-sm" data-i18n="game.unoBtn" title="Shortcut: U" aria-keyshortcuts="u">UNO!</button>
           <button id="btn-catch-uno" class="btn btn-primary btn-sm hidden" data-i18n="game.catchBtn">Tangkap!</button>
         </div>
       </div>
@@ -368,12 +450,14 @@
   </dialog>
 
   <dialog id="dlg-wild4-challenge">
-    <h3 style="margin-top: 0;" data-i18n="wild4.title">Kartu Bebas Warna +4 Dimainkan!</h3>
+    <h3 id="wild4-title" style="margin-top: 0;" data-i18n="wild4.title">Kartu Bebas Warna +4 Dimainkan!</h3>
     <p id="wild4-desc" style="color: var(--text-muted);"></p>
+    <p id="wild4-reveal-label" class="hidden" style="margin: 12px 0 4px; font-size: 0.9rem; font-weight: 600;"></p>
     <div id="wild4-reveal-hand" class="hand-scroll hidden"></div>
     <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px;">
       <button id="btn-wild4-accept" class="btn btn-ghost" data-i18n="wild4.accept">Terima (+4 Kartu)</button>
       <button id="btn-wild4-challenge" class="btn btn-primary" data-i18n="wild4.challenge">Tantang!</button>
+      <button id="btn-wild4-continue" class="btn btn-primary hidden" data-i18n="wild4.continue">Lanjutkan</button>
     </div>
   </dialog>
 
@@ -396,6 +480,6 @@
   </dialog>
 
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <script type="module" src="js/app.js?v=34"></script>
+  <script type="module" src="js/app.js?v=36"></script>
 </body>
 </html>

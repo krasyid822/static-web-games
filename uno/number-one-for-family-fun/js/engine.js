@@ -9,7 +9,7 @@ import {
   getAvailableColors,
   formatCardLabel,
 } from './config.js';
-import { getColorLabel, t } from './i18n.js';
+import { getColorLabel, t } from './i18n.js?v=2';
 
 export function shuffleArray(arr) {
   const copy = [...arr];
@@ -51,6 +51,40 @@ export function validatePackConfig(playerCount, initialCards = 7, packs = 'both'
   return { valid: true, requiredPacks: packs, needed, available: packs === 'both' ? 108 : 54 };
 }
 
+export function getPartnersTournamentAssignment(playerCount, roundNumber) {
+  const r = Math.max(1, Number(roundNumber) || 1);
+  if (playerCount === 8) {
+    const phase = Math.floor((r - 1) / 4) % 7;
+    const base = [1, 2, 3, 4, 5, 6, 7];
+    const ring = base.map((_, i) => base[(i + phase) % 7]);
+    const p1 = [0, ring[0]];
+    const p2 = [ring[1], ring[6]];
+    const p3 = [ring[2], ring[5]];
+    const p4 = [ring[3], ring[4]];
+    return {
+      totalRounds: 28,
+      phase: phase + 1,
+      totalPhases: 7,
+      tables: [
+        [p1[0], p2[0], p1[1], p2[1]],
+        [p3[0], p4[0], p3[1], p4[1]],
+      ],
+    };
+  }
+  const phase = Math.floor((r - 1) / 4) % 3;
+  const seatings = [
+    [0, 1, 2, 3],
+    [0, 2, 1, 3],
+    [0, 1, 3, 2],
+  ];
+  return {
+    totalRounds: 12,
+    phase: phase + 1,
+    totalPhases: 3,
+    tables: [seatings[phase]],
+  };
+}
+
 export class UnoEngine {
   constructor(options = {}) {
     this.config = {
@@ -62,9 +96,10 @@ export class UnoEngine {
       challengeLimit: options.challengeLimit ?? 500,
       partnersTournament: Boolean(options.partnersTournament),
       micMode: Boolean(options.micMode),
+      continueAfterOut: Boolean(options.continueAfterOut),
     };
 
-    this.players = (options.players || []).map((p, idx) => ({
+    const allPlayers = (options.players || []).map((p, idx) => ({
       id: p.id || `p${idx + 1}`,
       name: p.name || `Player ${idx + 1}`,
       isBot: Boolean(p.isBot),
@@ -72,10 +107,31 @@ export class UnoEngine {
       disconnected: false,
       team: p.team ?? (idx % 2), // Used in 4-player Partners (0 & 2 vs 1 & 3)
       hand: [],
-      score: 0,
+      score: p.score ?? 0,
       eliminated: false,
+      finishedRank: null,
       unoCalled: false,
     }));
+
+    if (this.config.partnersTournament && (allPlayers.length === 4 || allPlayers.length === 8)) {
+      this.roster = allPlayers.map((p) => ({
+        id: p.id,
+        name: p.name,
+        isBot: p.isBot,
+        botDifficulty: p.botDifficulty,
+        score: p.score,
+      }));
+      this.tournamentTotalRounds = allPlayers.length === 8 ? 28 : 12;
+      const assign = getPartnersTournamentAssignment(this.roster.length, 1);
+      this.players = assign.tables[0].map((rosterIdx, seatIdx) => ({
+        ...allPlayers[rosterIdx],
+        team: seatIdx % 2,
+      }));
+    } else {
+      this.roster = null;
+      this.tournamentTotalRounds = 0;
+      this.players = allPlayers;
+    }
 
     this.phase = 'idle'; // 'idle' | 'dealer_draw' | 'playing' | 'awaiting_wild4_challenge' | 'round_over' | 'match_over'
     this.dealerIndex = 0;
@@ -89,6 +145,7 @@ export class UnoEngine {
     this.catchWindow = null; // { targetIndex } — active until next player draws or plays
     this.dealerDraws = []; // [{ playerIndex, card, points }]
     this.roundNumber = 0;
+    this.roundFinishOrder = [];
     this.lastRoundSummary = null;
     this.pendingReshuffleCount = 0;
     this.logs = [];
@@ -100,6 +157,10 @@ export class UnoEngine {
 
   get activePlayers() {
     return this.players.filter((p) => !p.eliminated);
+  }
+
+  get inRoundPlayers() {
+    return this.players.filter((p) => !p.eliminated && p.finishedRank == null);
   }
 
   get isTwoPlayerRules() {
@@ -118,7 +179,7 @@ export class UnoEngine {
     let guard = 0;
     while (moved < steps && guard < total * 3) {
       idx = (idx + this.direction + total) % total;
-      if (!this.players[idx].eliminated) moved++;
+      if (!this.players[idx].eliminated && this.players[idx].finishedRank == null) moved++;
       guard++;
     }
     return idx;
@@ -142,16 +203,16 @@ export class UnoEngine {
     return this.dealerDraws;
   }
 
-  resolveDealerDraw() {
+  resolveDealerDraw(silent = false) {
     if (!this.dealerDraws.length) return { tiedIndices: [], dealerIndex: 0 };
     const maxPts = Math.max(...this.dealerDraws.map((d) => d.points));
     const tied = this.dealerDraws.filter((d) => d.points === maxPts).map((d) => d.playerIndex);
     if (tied.length > 1) {
-      this.addLog(t('log.dealerTie', { pts: maxPts }));
+      if (!silent) this.addLog(t('log.dealerTie', { pts: maxPts }));
       return { tiedIndices: tied, dealerIndex: null };
     }
     this.dealerIndex = tied[0];
-    this.addLog(t('log.dealerWon', { name: this.players[this.dealerIndex].name, pts: maxPts }));
+    if (!silent) this.addLog(t('log.dealerWon', { name: this.players[this.dealerIndex].name, pts: maxPts }));
     return { tiedIndices: [], dealerIndex: this.dealerIndex };
   }
 
@@ -165,11 +226,33 @@ export class UnoEngine {
     this.drawnCardId = null;
     this.pendingWild4 = null;
     this.catchWindow = null;
+    this.roundFinishOrder = [];
     this.lastRoundSummary = null;
+
+    if (this.config.partnersTournament && this.roster) {
+      const assign = getPartnersTournamentAssignment(this.roster.length, this.roundNumber);
+      this.players = assign.tables[0].map((rosterIdx, seatIdx) => {
+        const rp = this.roster[rosterIdx];
+        return {
+          id: rp.id,
+          name: rp.name,
+          isBot: rp.isBot,
+          botDifficulty: rp.botDifficulty,
+          disconnected: false,
+          team: seatIdx % 2,
+          hand: [],
+          score: rp.score,
+          eliminated: false,
+          finishedRank: null,
+          unoCalled: false,
+        };
+      });
+    }
 
     let deck = shuffleArray(createDeck(this.config.packs));
     for (const p of this.players) {
       p.hand = [];
+      p.finishedRank = null;
       p.unoCalled = false;
       if (!p.eliminated) {
         p.hand = deck.splice(0, this.config.initialCards);
@@ -186,7 +269,7 @@ export class UnoEngine {
 
     this.drawPile = deck;
     this.discardPile = [firstCard];
-    this.activeColor = firstCard.color === 'wild' ? this.availableColors[0] : firstCard.color;
+    this.activeColor = firstCard.color === 'wild' ? null : firstCard.color;
 
     // Player to the left of the dealer plays first
     let firstPlayer = this._nextActiveIndex(this.dealerIndex, 1);
@@ -211,8 +294,24 @@ export class UnoEngine {
       }
       this.addLog(t('log.startReverse', { name: this.players[this.currentPlayerIndex].name }));
     } else if (firstCard.type === 'wild') {
-      this.addLog(t('log.startWild', { name: this.players[firstPlayer].name, color: getColorLabel(this.activeColor) }));
+      this.phase = 'awaiting_first_wild_color';
     }
+  }
+
+  chooseFirstWildColor(playerIndex, color) {
+    if (this.phase !== 'awaiting_first_wild_color' || playerIndex !== this.currentPlayerIndex) {
+      return { ok: false };
+    }
+    const validColors = this.availableColors;
+    this.activeColor = validColors.includes(color) ? color : validColors[0];
+    this.phase = 'playing';
+    this.addLog(
+      t('log.startWild', {
+        name: this.players[playerIndex].name,
+        color: getColorLabel(this.activeColor),
+      })
+    );
+    return { ok: true, color: this.activeColor };
   }
 
   getTopDiscard() {
@@ -349,6 +448,39 @@ export class UnoEngine {
 
     // Check Going Out (0 cards left)
     if (player.hand.length === 0) {
+      if (this.config.continueAfterOut && this.inRoundPlayers.length > 2) {
+        player.finishedRank = this.roundFinishOrder.length + 1;
+        this.roundFinishOrder.push(playerIndex);
+        this.addLog(t('log.playerFinished', { name: player.name, rank: player.finishedRank }));
+
+        if (card.type === 'draw2') {
+          const victim = this._nextActiveIndex(playerIndex, 1);
+          this._drawCardsInternal(victim, 2);
+          this.addLog(t('log.drew2LostTurn', { name: this.players[victim].name }));
+          this.currentPlayerIndex = this._nextActiveIndex(victim, 1);
+        } else if (card.type === 'wild4') {
+          const victim = this._nextActiveIndex(playerIndex, 1);
+          this._drawCardsInternal(victim, 4);
+          this.addLog(t('log.finalWild4', { name: this.players[victim].name }));
+          this.currentPlayerIndex = this._nextActiveIndex(victim, 1);
+        } else if (card.type === 'skip') {
+          const skipped = this._nextActiveIndex(playerIndex, 1);
+          this.addLog(t('log.skipped', { name: this.players[skipped].name }));
+          this.currentPlayerIndex = this._nextActiveIndex(skipped, 1);
+        } else if (card.type === 'reverse') {
+          this.direction *= -1;
+          this.currentPlayerIndex = this._nextActiveIndex(playerIndex, 1);
+        } else {
+          this.currentPlayerIndex = this._nextActiveIndex(playerIndex, 1);
+        }
+        return { ok: true, playerFinished: true, rank: player.finishedRank };
+      }
+
+      if (this.config.continueAfterOut && player.finishedRank == null) {
+        player.finishedRank = this.roundFinishOrder.length + 1;
+        this.roundFinishOrder.push(playerIndex);
+      }
+
       const nextIdx = this._nextActiveIndex(playerIndex, 1);
       if (card.type === 'draw2') {
         this._drawCardsInternal(nextIdx, 2);
@@ -357,7 +489,7 @@ export class UnoEngine {
         this._drawCardsInternal(nextIdx, 4);
         this.addLog(t('log.finalWild4', { name: this.players[nextIdx].name }));
       }
-      this._finishRound(playerIndex);
+      this._finishRound(this.roundFinishOrder[0] ?? playerIndex);
       return { ok: true, roundOver: true };
     }
 
@@ -419,6 +551,7 @@ export class UnoEngine {
 
     this.phase = 'playing';
     this.pendingWild4 = null;
+    this.catchWindow = null;
 
     if (!challenge) {
       this._drawCardsInternal(challengerIndex, 4);
@@ -447,8 +580,10 @@ export class UnoEngine {
   callUno(playerIndex) {
     const player = this.players[playerIndex];
     if (!player || player.eliminated) return { ok: false };
-    // Allowed when holding 2 cards (pre-call) or 1 card (self-catch during Catch Window)
-    if (player.hand.length === 2 || player.hand.length === 1) {
+    // Allowed when holding 2 cards on own turn (pre-call) or 1 card (self-catch during Catch Window)
+    const canPreCall = player.hand.length === 2 && playerIndex === this.currentPlayerIndex;
+    const canSelfCatch = player.hand.length === 1 && this.catchWindow?.targetIndex === playerIndex;
+    if (canPreCall || canSelfCatch) {
       player.unoCalled = true;
       if (this.catchWindow && this.catchWindow.targetIndex === playerIndex) {
         this.catchWindow = null;
@@ -460,6 +595,9 @@ export class UnoEngine {
   }
 
   catchPlayer(catcherIndex, targetIndex) {
+    if (catcherIndex === targetIndex) {
+      return { ok: false };
+    }
     if (!this.catchWindow || this.catchWindow.targetIndex !== targetIndex) {
       return { ok: false, reason: t('err.noCatchWindow') };
     }
@@ -486,15 +624,40 @@ export class UnoEngine {
       p.hand.reduce((sum, c) => sum + getCardPoints(c), 0)
     );
 
-    if (this.config.variation === 'partners' && this.players.length === 4) {
+    if (this.config.partnersTournament && this.roster) {
       const winTeam = winner.team;
       const oppPoints = this.players.reduce(
         (sum, p, i) => (p.team !== winTeam ? sum + handPoints[i] : sum),
         0
       );
       this.players.forEach((p) => {
-        if (p.team === winTeam) p.score += oppPoints;
+        if (p.team === winTeam) {
+          p.score += oppPoints;
+          const rp = this.roster.find((r) => r.id === p.id);
+          if (rp) rp.score = p.score;
+        }
       });
+    } else if (this.config.variation === 'partners' && this.players.length >= 4 && this.players.length % 2 === 0) {
+      if (this.config.scoringMode === 'alternative') {
+        const teamPoints = new Map();
+        this.players.forEach((p, i) => {
+          const team = p.team ?? (i % 2);
+          teamPoints.set(team, (teamPoints.get(team) || 0) + handPoints[i]);
+        });
+        this.players.forEach((p, i) => {
+          const team = p.team ?? (i % 2);
+          p.score += teamPoints.get(team) || 0;
+        });
+      } else {
+        const winTeam = winner.team;
+        const oppPoints = this.players.reduce(
+          (sum, p, i) => (p.team !== winTeam ? sum + handPoints[i] : sum),
+          0
+        );
+        this.players.forEach((p) => {
+          if (p.team === winTeam) p.score += oppPoints;
+        });
+      }
     } else if (this.config.scoringMode === 'alternative' || this.config.variation === 'challenge') {
       // Running total of points each player is caught holding
       this.players.forEach((p, i) => {
@@ -519,14 +682,28 @@ export class UnoEngine {
 
     // Check Match Winner
     let matchWinner = null;
-    if (this.config.variation === 'challenge') {
+    if (this.config.partnersTournament && this.roster) {
+      if (this.roundNumber >= this.tournamentTotalRounds) {
+        const maxScore = Math.max(...this.roster.map((p) => p.score));
+        const tiedWinners = this.roster.filter((p) => p.score === maxScore);
+        matchWinner = { name: tiedWinners.map((p) => p.name).join(' & ') };
+      }
+    } else if (this.config.variation === 'challenge') {
       const remaining = this.activePlayers;
       if (remaining.length === 1) matchWinner = remaining[0];
       else if (remaining.length === 0) matchWinner = winner;
     } else if (this.config.scoringMode === 'alternative') {
       const hit500 = this.players.some((p) => p.score >= 500);
       if (hit500) {
-        matchWinner = [...this.players].sort((a, b) => a.score - b.score)[0];
+        const minScore = Math.min(...this.players.map((p) => p.score));
+        const tiedWinners = this.players.filter((p) => p.score === minScore);
+        matchWinner = { name: tiedWinners.map((p) => p.name).join(' & ') };
+      }
+    } else if (this.config.variation === 'partners') {
+      const reached500 = this.players.find((p) => p.score >= 500);
+      if (reached500) {
+        const teamMembers = this.players.filter((p) => p.team === reached500.team);
+        matchWinner = { name: teamMembers.map((p) => p.name).join(' & ') };
       }
     } else {
       const reached500 = this.players.find((p) => p.score >= 500);
@@ -546,7 +723,79 @@ export class UnoEngine {
       winnerIndex,
       handPoints,
       newlyEliminated,
+      finishOrder: [...this.roundFinishOrder],
       matchWinner: matchWinner ? matchWinner.name : null,
     };
   }
+}
+
+export function simulateParallelTableRound(roster, tableIndices, config, BotAIClass) {
+  const tablePlayers = tableIndices.map((rosterIdx, seatIdx) => ({
+    ...roster[rosterIdx],
+    team: seatIdx % 2,
+    score: 0,
+  }));
+  const sim = new UnoEngine({
+    players: tablePlayers,
+    packs: config.packs,
+    initialCards: config.initialCards,
+    minDrawPile: config.minDrawPile,
+    variation: 'partners',
+    scoringMode: 'standard',
+    partnersTournament: false,
+    continueAfterOut: false,
+  });
+  sim.startRound();
+
+  let safety = 0;
+  while (sim.phase !== 'round_over' && sim.phase !== 'match_over' && safety < 400) {
+    safety++;
+    if (sim.phase === 'awaiting_first_wild_color') {
+      const idx = sim.currentPlayerIndex;
+      sim.chooseFirstWildColor(idx, BotAIClass.pickBestColor(sim.players[idx].hand, sim.availableColors));
+      continue;
+    }
+    if (sim.phase === 'awaiting_wild4_challenge') {
+      const challenger = sim.players[sim.pendingWild4?.challengerIndex];
+      const challenge = BotAIClass.decideWild4Challenge(challenger?.botDifficulty);
+      sim.respondToWild4(challenge);
+      continue;
+    }
+    const idx = sim.currentPlayerIndex;
+    if (sim.catchWindow && sim.catchWindow.targetIndex !== idx && Math.random() < 0.65) {
+      sim.catchPlayer(idx, sim.catchWindow.targetIndex);
+    }
+    const dec = BotAIClass.decideTurn(sim, idx);
+    if (dec.action === 'play') {
+      if (sim.players[idx]?.hand.length === 2 && BotAIClass.shouldCallUno(sim.players[idx]?.botDifficulty)) {
+        sim.callUno(idx);
+      }
+      sim.playCard(idx, dec.cardId, dec.chosenColor);
+    } else if (dec.action === 'draw') {
+      sim.drawCard(idx);
+    } else {
+      sim.passTurn(idx);
+    }
+  }
+
+  const s = sim.lastRoundSummary;
+  let pointsEarned = 0;
+  let teamNames = [];
+  if (s) {
+    const winTeam = sim.players[s.winnerIndex].team;
+    sim.players.forEach((p, seatIdx) => {
+      if (p.team === winTeam) {
+        pointsEarned = p.score;
+        teamNames.push(p.name);
+        const rp = roster[tableIndices[seatIdx]];
+        if (rp) rp.score += p.score;
+      }
+    });
+  }
+  return {
+    tableNumber: 2,
+    winnerName: s ? s.winnerName : tablePlayers[0].name,
+    teamNames,
+    pointsEarned,
+  };
 }

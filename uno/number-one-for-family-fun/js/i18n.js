@@ -60,7 +60,11 @@ const DICT = {
     'sp.variation': 'Variasi Permainan',
     'sp.varStandard': 'UNO Standar',
     'sp.varPartners': 'Berpasangan (4 Pemain)',
+    'sp.varPartnersT4': 'Turnamen Berpasangan (4 Pemain • 12 Ronde)',
+    'sp.varPartnersT8': 'Turnamen Berpasangan (8 Pemain • 2 Meja • 28 Ronde)',
     'sp.varChallenge': 'UNO Tantangan (Gugur)',
+    'sp.challengeLimit': 'Batas Poin Gugur',
+    'sp.partnerSelect': 'Pasangan Tim Anda',
     'sp.scoring': 'Cara Hitung Poin',
     'sp.scoreStandard': 'Standar (Pertama 500 Poin Menang)',
     'sp.scoreAlt': 'Alternatif (Poin Terendah saat 500 Menang)',
@@ -71,6 +75,7 @@ const DICT = {
     'sp.cards': 'Kartu Awal (Baku: 7)',
     'sp.minDraw': 'Sisa Minimal Tumpukan Ambil',
     'sp.micMode': '<strong>Mode Mikrofon "UNO!"</strong> (Ucapkan "UNO" alih-alih tekan tombol)',
+    'sp.continueAfterOut': '<strong>Lanjut Sampai 1 Tersisa</strong> (Jangan langsung tutup ronde saat ada pemain habis kartu)',
     'sp.startBtn': 'Mulai Pertandingan',
 
     // Multiplayer Lobby
@@ -116,6 +121,8 @@ const DICT = {
     'mp.qrCameraError': 'Gagal mengakses kamera. Pastikan izin kamera diberikan.',
     'mp.offerLoadedFromLink': 'Kode undangan terisi otomatis dari link! Klik "Gabung & Buat Kode Balasan".',
     'mp.voteResult': 'Hasil Voting: {cards} kartu ({votes} suara)',
+    'mp.micAgree': '<strong>Sepakati Mode Mikrofon "UNO!"</strong> (Wajib jika semua pemain setuju)',
+    'mp.needPlayersForVar': 'Variasi ini membutuhkan tepat {n} pemain.',
 
     // Dealer Selection
     'dealer.title': 'Penentuan Pembagi Kartu',
@@ -128,6 +135,9 @@ const DICT = {
     'game.varStandard': 'Standar',
     'game.var2p': 'Aturan Khusus 2 Pemain',
     'game.varPartners': 'Berpasangan',
+    'game.varPartnersT4': 'Turnamen 4P (Fase {phase}/3)',
+    'game.varPartnersT8': 'Turnamen 8P • Meja 1 (Fase {phase}/7)',
+    'game.disconnectedBot': 'OFFLINE • BOT',
     'game.varChallenge': 'Tantangan ({limit})',
     'game.micStatus': 'Mikrofon: {status}',
     'game.micOff': 'Mikrofon: Mati',
@@ -162,23 +172,23 @@ const DICT = {
     'rules.tabActions': 'Kartu Aksi & +4',
     'rules.tabGuides': 'Kartu Panduan',
     'rules.basicsHtml': `
-      <ul>
-        <li><strong>Tumpukan Kartu:</strong> 108 kartu dalam 2 paket (Paket Merah: Merah &amp; Biru; Paket Biru: Kuning &amp; Hijau).</li>
-        <li><strong>Persiapan:</strong> Kartu tertinggi saat undian menjadi Pembagi; setiap pemain mendapat 7 kartu (dapat diubah).</li>
-        <li><strong>Mencocokkan Kartu:</strong> Cocokkan kartu teratas di Tumpukan Buang berdasarkan Warna, Angka, atau Jenis Aksi.</li>
-        <li><strong>Mengambil Kartu (Reneging):</strong> Anda boleh mengambil 1 kartu saat giliran Anda meski punya kartu yang cocok; setelah mengambil, Anda hanya boleh memainkan kartu yang baru diambil atau melewati giliran.</li>
-        <li><strong>UNO &amp; Tangkap:</strong> Ucapkan/tekan "UNO" sebelum memainkan kartu kedua terakhir Anda. Jika tertangkap pemain lain sebelum giliran berikutnya dimulai, Anda harus mengambil 2 kartu hukuman.</li>
-        <li><strong>Penghitungan Poin:</strong> Kartu Angka = sesuai angka (0–9), Kartu Aksi = 20 poin, Bebas Warna / Bebas Warna +4 = 50 poin. Pemain pertama yang mencapai 500 poin menang (atau poin terendah saat ada yang mencapai 500 pada mode Alternatif).</li>
-      </ul>
+      <h4>Paket Kartu UNO (108 Kartu)</h4>
+      <p>Satu kotak UNO Edisi <em>"Number 1 for Family Fun!"</em> berisi dua paket kartu dengan total 108 kartu. <strong>Paket Sampul Merah (54 kartu)</strong> terdiri atas warna <strong>Merah</strong> dan <strong>Biru</strong>, masing-masing memiliki 1 kartu angka 0, 2 kartu untuk setiap angka 1–9, 2 kartu Lewati (Skip), 2 kartu Putar Balik (Reverse), dan 2 kartu Ambil 2 (Draw 2), ditambah 2 kartu Bebas Warna (Wild) serta 2 kartu Bebas Warna +4 (Wild Draw 4).</p>
+      <p><strong>Paket Sampul Biru (54 kartu)</strong> memiliki komposisi yang sama persis untuk warna <strong>Kuning</strong> dan <strong>Hijau</strong>, lengkap dengan 2 kartu Bebas Warna dan 2 kartu Bebas Warna +4. Pemain dapat menggunakan kedua paket sekaligus (108 kartu, 4 warna) atau memilih salah satu paket saja (54 kartu, 2 warna); jika bermain dengan 1 paket, pilihan warna pada kartu Bebas Warna dibatasi hanya pada 2 warna yang tersedia di paket tersebut.</p>
+      <h4>Persiapan &amp; Jalannya Permainan</h4>
+      <p>Sebelum bermain, setiap pemain mengambil 1 kartu untuk menentukan Pembagi Kartu; pemain dengan nilai poin tertinggi menjadi Pembagi dan berhak membagikan 7 kartu awal kepada setiap pemain (jumlah kartu awal dapat dikustomisasi). Pemain di sebelah kiri Pembagi memulai giliran pertama dengan mencocokkan kartu teratas di Tumpukan Buang berdasarkan warna, angka, atau jenis aksinya.</p>
+      <p>Pemain boleh melakukan <strong>Reneging</strong>, yaitu tetap mengambil 1 kartu dari Tumpukan Ambil meskipun memiliki kartu yang cocok di tangan; setelah mengambil, pemain hanya diperbolehkan memainkan kartu yang baru diambil tersebut atau langsung melewati giliran. Sebelum memainkan kartu kedua terakhirnya, pemain wajib mengucapkan atau menekan tombol <strong>"UNO"</strong>. Jika lupa dan tertangkap oleh pemain lain sebelum giliran berikutnya dimulai, pemain tersebut harus mengambil 2 kartu hukuman.</p>
+      <h4>Penghitungan Poin &amp; Kemenangan</h4>
+      <p>Pemain pertama yang berhasil menghabiskan seluruh kartunya memenangkan ronde dan memperoleh poin dari seluruh kartu yang masih tersisa di tangan lawan. Kartu Angka bernilai sesuai angkanya (0–9 poin), Kartu Aksi (Ambil 2, Lewati, Putar Balik) bernilai 20 poin, sedangkan Kartu Bebas Warna dan Bebas Warna +4 bernilai 50 poin. Pemain pertama yang mencapai 500 poin memenangkan permainan, atau pada mode Alternatif, pemain dengan poin terendah saat ada yang mencapai 500 poin dinyatakan sebagai pemenang.</p>
     `,
     'rules.actionsHtml': `
-      <ul>
-        <li><strong>Ambil 2 (+2):</strong> Pemain berikutnya mengambil 2 kartu dan kehilangan gilirannya.</li>
-        <li><strong>Lewati (Skip):</strong> Pemain berikutnya dilewati gilirannya.</li>
-        <li><strong>Putar Balik (Reverse):</strong> Membalik arah permainan. Pada permainan <strong>2 Pemain</strong>, Putar Balik berfungsi seperti Lewati!</li>
-        <li><strong>Bebas Warna (Wild):</strong> Pilih warna aktif berikutnya (terbatas 2 warna jika bermain dengan 1 paket).</li>
-        <li><strong>Bebas Warna +4 (Wild Draw 4):</strong> Hanya sah dimainkan jika Anda TIDAK memiliki kartu dengan warna yang sedang aktif. Pemain berikutnya boleh <strong>Menantang</strong>: jika Anda bersalah, Anda mengambil 4 kartu; jika Anda tidak bersalah, penantang mengambil 6 kartu!</li>
-      </ul>
+      <h4>Kartu Aksi</h4>
+      <p><strong>Ambil 2 (+2):</strong> Saat dimainkan, pemain berikutnya harus mengambil 2 kartu dari Tumpukan Ambil dan kehilangan gilirannya. Kartu ini hanya dapat dimainkan di atas kartu berwarna sama atau di atas kartu Ambil 2 lainnya.</p>
+      <p><strong>Lewati (Skip):</strong> Pemain berikutnya dalam urutan giliran langsung dilewati dan kehilangan gilirannya pada putaran tersebut. Kartu ini hanya dapat dimainkan di atas kartu berwarna sama atau di atas kartu Lewati lainnya.</p>
+      <p><strong>Putar Balik (Reverse):</strong> Membalik arah putaran permainan dari searah jarum jam menjadi berlawanan arah, atau sebaliknya. Khusus pada permainan <strong>2 Pemain</strong>, kartu Putar Balik berfungsi seperti kartu Lewati sehingga Anda dapat langsung bermain lagi.</p>
+      <h4>Kartu Bebas Warna &amp; Tantangan +4</h4>
+      <p><strong>Bebas Warna (Wild):</strong> Memungkinkan Anda mengganti warna aktif permainan ke warna apa pun yang tersedia (terbatas pada 2 warna apabila bermain menggunakan 1 paket kartu), dan boleh dimainkan kapan saja meskipun Anda masih memiliki kartu lain yang cocok.</p>
+      <p><strong>Bebas Warna +4 (Wild Draw 4):</strong> Memungkinkan Anda menentukan warna aktif berikutnya sekaligus memaksa pemain selanjutnya mengambil 4 kartu dan kehilangan gilirannya. Kartu ini hanya sah dimainkan apabila Anda <strong>tidak</strong> memiliki kartu lain di tangan yang warnanya cocok dengan warna aktif saat ini. Pemain berikutnya berhak <strong>Menantang</strong>: jika Anda terbukti bersalah, Anda yang harus mengambil 4 kartu tersebut; namun jika Anda tidak bersalah, penantang harus mengambil 4 kartu ditambah 2 kartu hukuman (total 6 kartu).</p>
     `,
 
     // About Dialog
@@ -188,9 +198,27 @@ const DICT = {
     // Color Picker & Wild 4 Challenge
     'color.title': 'Pilih Warna Bebas',
     'wild4.title': 'Kartu Bebas Warna +4 Dimainkan!',
-    'wild4.desc': '{name} memainkan Bebas Warna +4 dan memilih warna {color}. Apakah Anda ingin menantangnya?',
+    'wild4.desc': '{name} memainkan Bebas Warna +4 dan memilih warna {color}. Apakah Anda ingin menantangnya bahwa ia sebenarnya memiliki kartu warna {prevColor}?',
     'wild4.accept': 'Terima (+4 Kartu)',
     'wild4.challenge': 'Tantang!',
+    'wild4.revealTitle': 'Hasil Tantangan +4',
+    'wild4.revealGuilty': 'Tantangan BERHASIL! {name} terbukti memiliki kartu berwarna {prevColor} dan harus mengambil 4 kartu.',
+    'wild4.revealInnocent': 'Tantangan GAGAL! {name} tidak memiliki kartu berwarna {prevColor}. Anda harus mengambil 6 kartu.',
+    'wild4.revealHandLabel': 'Kartu di tangan {name} saat memainkan +4 (warna sebelumnya: {prevColor}):',
+    'wild4.continue': 'Lanjutkan',
+    'overlay.skip': '⊘ LEWATI',
+    'overlay.reverse': '⇄ BALIK ARAH',
+    'overlay.wild': '★ BEBAS WARNA',
+    'overlay.cw': '↻ Searah Jarum Jam',
+    'overlay.ccw': '↺ Berlawanan Arah',
+    'overlay.guilty': '⚖️ BERSALAH!',
+    'overlay.challengedBy': '{challenger} menantang {offender} — Terbukti bersalah!',
+    'overlay.innocent': '✓ LOLOS!',
+    'overlay.challengeFailedBy': 'Tantangan {challenger} gagal!',
+    'overlay.caughtUno': '🚨 TERTANGKAP!',
+    'overlay.caughtUnoSub': '{catcher} menangkap {target} yang lupa teriak UNO!',
+    'overlay.finishedRank': '🏆 FINIS #{rank}!',
+    'log.playerFinished': '{name} menghabiskan kartu dan finis di posisi #{rank}!',
 
     // Round Summary
     'summary.matchOver': 'Pertandingan Selesai!',
@@ -200,6 +228,8 @@ const DICT = {
     'summary.pointsAwarded': '{name} memperoleh +{pts} poin.',
     'summary.backToMenu': 'Kembali ke Menu',
     'summary.nextRound': 'Ronde Berikutnya',
+    'summary.table2Result': 'Meja 2: {winner} ({team}) menang +{pts} poin',
+    'summary.tournamentStandings': 'Klasemen Turnamen',
 
     // Card Labels
     'card.wild': 'Bebas Warna',
@@ -279,7 +309,11 @@ const DICT = {
     'sp.variation': 'Game Variation',
     'sp.varStandard': 'Standard UNO',
     'sp.varPartners': 'Partners (4 Players)',
+    'sp.varPartnersT4': 'Partners Tournament (4 Players • 12 Rounds)',
+    'sp.varPartnersT8': 'Partners Tournament (8 Players • 2 Tables • 28 Rounds)',
     'sp.varChallenge': 'Challenge UNO (Elimination)',
+    'sp.challengeLimit': 'Elimination Point Limit',
+    'sp.partnerSelect': 'Your Team Partner',
     'sp.scoring': 'Scoring Mode',
     'sp.scoreStandard': 'Standard (First to 500 Wins)',
     'sp.scoreAlt': 'Alternative (Lowest at 500 Wins)',
@@ -290,6 +324,7 @@ const DICT = {
     'sp.cards': 'Starting Cards (Default 7)',
     'sp.minDraw': 'Min Draw Pile Reserve',
     'sp.micMode': '<strong>Microphone "UNO!" Mode</strong> (Speak "UNO" instead of button)',
+    'sp.continueAfterOut': '<strong>Continue Until 1 Left</strong> (Do not end the round immediately when a player runs out of cards)',
     'sp.startBtn': 'Start Match',
 
     // Multiplayer Lobby
@@ -335,6 +370,8 @@ const DICT = {
     'mp.qrCameraError': 'Could not access camera. Please allow camera permission.',
     'mp.offerLoadedFromLink': 'Invite code loaded from link! Click "Join & Create Answer".',
     'mp.voteResult': 'Vote Result: {cards} cards ({votes} votes)',
+    'mp.micAgree': '<strong>Agree on Microphone "UNO!" Mode</strong> (Required if all players agree)',
+    'mp.needPlayersForVar': 'This variation requires exactly {n} players.',
 
     // Dealer Selection
     'dealer.title': 'Dealer Selection',
@@ -347,6 +384,9 @@ const DICT = {
     'game.varStandard': 'Standard',
     'game.var2p': '2P Special Rules',
     'game.varPartners': 'Partners',
+    'game.varPartnersT4': '4P Tournament (Phase {phase}/3)',
+    'game.varPartnersT8': '8P Tournament • Table 1 (Phase {phase}/7)',
+    'game.disconnectedBot': 'OFFLINE • BOT',
     'game.varChallenge': 'Challenge ({limit})',
     'game.micStatus': 'Mic: {status}',
     'game.micOff': 'Mic: Off',
@@ -381,23 +421,23 @@ const DICT = {
     'rules.tabActions': 'Action & Wild 4',
     'rules.tabGuides': 'Guide Cards',
     'rules.basicsHtml': `
-      <ul>
-        <li><strong>Deck:</strong> 108 cards across 2 packs (Red Pack: Red &amp; Blue; Blue Pack: Yellow &amp; Green).</li>
-        <li><strong>Setup:</strong> Highest card drawn becomes Dealer; 7 cards dealt per player (customizable).</li>
-        <li><strong>Matching:</strong> Match the top Discard card by Color, Number, or Action.</li>
-        <li><strong>Reneging:</strong> You may always draw 1 card on your turn even if you have a playable card; after drawing, you may only play the drawn card or pass.</li>
-        <li><strong>UNO &amp; Catch:</strong> Say "UNO" before playing your second-to-last card. If caught before the next player starts their turn, draw 2 penalty cards.</li>
-        <li><strong>Scoring:</strong> Number = face value (0–9), Action = 20 pts, Wild/Wild4 = 50 pts. First to 500 wins (or lowest at 500 in Alternative Scoring).</li>
-      </ul>
+      <h4>UNO Card Packs (108 Cards)</h4>
+      <p>One box of UNO <em>"Number 1 for Family Fun!"</em> contains two card packs totaling 108 cards. The <strong>Red Pack (54 cards)</strong> features <strong>Red</strong> and <strong>Blue</strong> cards, each containing one 0 card, two of each number 1–9, two Skip cards, two Reverse cards, and two Draw 2 cards, plus two Wild cards and two Wild Draw 4 cards.</p>
+      <p>The <strong>Blue Pack (54 cards)</strong> has the exact same composition for <strong>Yellow</strong> and <strong>Green</strong> cards, along with two Wild cards and two Wild Draw 4 cards. Players can play with both packs together (108 cards, 4 colors) or choose a single pack (54 cards, 2 colors); when playing with 1 pack, Wild color choices are limited to the 2 colors available in that pack.</p>
+      <h4>Setup &amp; Gameplay</h4>
+      <p>Before the round begins, each player draws 1 card to determine the Dealer; the player with the highest point value becomes the Dealer and deals 7 cards to each player (customizable). The player to the left of the Dealer plays first by matching the top card of the Discard pile by color, number, or action.</p>
+      <p>Players may always <strong>Renege</strong> by drawing 1 card from the Draw pile on their turn even if they hold a playable card; after drawing, you may only play the newly drawn card or pass your turn. Before playing your second-to-last card, you must say or press <strong>"UNO"</strong>. If you forget and another player catches you before the next player starts their turn, you must draw 2 penalty cards.</p>
+      <h4>Scoring &amp; Winning</h4>
+      <p>The first player to empty their hand wins the round and scores points for all cards remaining in opponents' hands. Number cards are worth face value (0–9 points), Action cards (Draw 2, Skip, Reverse) are worth 20 points, and Wild / Wild Draw 4 cards are worth 50 points. The first player to reach 500 points wins the match, or in Alternative Scoring, the player with the lowest points when someone reaches 500 wins.</p>
     `,
     'rules.actionsHtml': `
-      <ul>
-        <li><strong>Draw 2:</strong> Next player draws 2 cards and loses their turn.</li>
-        <li><strong>Skip:</strong> Next player is skipped.</li>
-        <li><strong>Reverse:</strong> Reverses play direction. In <strong>2-Player</strong> games, Reverse acts like Skip!</li>
-        <li><strong>Wild:</strong> Choose the next active color (restricted to 2 colors when playing with 1 pack).</li>
-        <li><strong>Wild Draw 4:</strong> Only legal if you have NO card matching the current active color. Next player may <strong>Challenge</strong>: if guilty, you draw 4; if innocent, challenger draws 6!</li>
-      </ul>
+      <h4>Action Cards</h4>
+      <p><strong>Draw 2 (+2):</strong> When played, the next player must draw 2 cards from the Draw pile and forfeit their turn. It may only be played on a matching color or on another Draw 2 card.</p>
+      <p><strong>Skip:</strong> The next player in turn order is skipped and loses their turn. It may only be played on a matching color or on another Skip card.</p>
+      <p><strong>Reverse:</strong> Reverses the direction of play. In <strong>2-Player</strong> games, Reverse acts like a Skip card, allowing you to immediately play another card.</p>
+      <h4>Wild Cards &amp; +4 Challenge</h4>
+      <p><strong>Wild:</strong> Allows you to change the active color to any available color (restricted to 2 colors when playing with 1 pack), and may be played even if you hold another playable card.</p>
+      <p><strong>Wild Draw 4 (+4):</strong> Allows you to choose the next active color while forcing the next player to draw 4 cards and lose their turn. It is only legal to play when you have <strong>no</strong> card in hand matching the current active color. The next player may <strong>Challenge</strong>: if you are guilty, you must draw the 4 cards instead; if you are innocent, the challenger must draw 4 cards plus 2 penalty cards (6 cards total).</p>
     `,
 
     // About Dialog
@@ -407,9 +447,27 @@ const DICT = {
     // Color Picker & Wild 4 Challenge
     'color.title': 'Choose Wild Color',
     'wild4.title': 'Wild Draw 4 Played!',
-    'wild4.desc': '{name} played Wild Draw 4 and chose {color}. Do you want to challenge?',
+    'wild4.desc': '{name} played Wild Draw 4 and chose {color}. Do you want to challenge that they actually have a {prevColor} card?',
     'wild4.accept': 'Accept (+4 Cards)',
     'wild4.challenge': 'Challenge!',
+    'wild4.revealTitle': 'Wild Draw 4 Challenge Result',
+    'wild4.revealGuilty': 'Challenge SUCCEEDED! {name} held a {prevColor} card and must draw 4 cards.',
+    'wild4.revealInnocent': 'Challenge FAILED! {name} had no {prevColor} cards. You must draw 6 cards.',
+    'wild4.revealHandLabel': "{name}'s hand when playing +4 (previous color: {prevColor}):",
+    'wild4.continue': 'Continue',
+    'overlay.skip': '⊘ SKIP',
+    'overlay.reverse': '⇄ REVERSE',
+    'overlay.wild': '★ WILD',
+    'overlay.cw': '↻ Clockwise',
+    'overlay.ccw': '↺ Counter-Clockwise',
+    'overlay.guilty': '⚖️ GUILTY!',
+    'overlay.challengedBy': '{challenger} challenged {offender} — Caught guilty!',
+    'overlay.innocent': '✓ INNOCENT!',
+    'overlay.challengeFailedBy': "{challenger}'s challenge failed!",
+    'overlay.caughtUno': '🚨 CAUGHT!',
+    'overlay.caughtUnoSub': '{catcher} caught {target} forgetting to call UNO!',
+    'overlay.finishedRank': '🏆 FINISHED #{rank}!',
+    'log.playerFinished': '{name} ran out of cards and finished #{rank}!',
 
     // Round Summary
     'summary.matchOver': 'Match Over!',
@@ -419,6 +477,8 @@ const DICT = {
     'summary.pointsAwarded': '{name} awarded +{pts} pts.',
     'summary.backToMenu': 'Back to Menu',
     'summary.nextRound': 'Next Round',
+    'summary.table2Result': 'Table 2: {winner} ({team}) won +{pts} pts',
+    'summary.tournamentStandings': 'Tournament Standings',
 
     // Card Labels
     'card.wild': 'Wild',

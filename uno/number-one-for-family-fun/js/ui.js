@@ -7,8 +7,9 @@ import {
   getCardAssetPath,
   getSpecialAssetPath,
   formatCardLabel,
-} from './config.js?v=22';
-import { getColorLabel, t } from './i18n.js';
+} from './config.js?v=23';
+import { getPartnersTournamentAssignment } from './engine.js';
+import { getColorLabel, t } from './i18n.js?v=2';
 import { getCardRestPose, attachCardDragPhysics, clearActiveCardDrag } from './physics.js?v=19';
 
 export function showScreen(screenId) {
@@ -59,7 +60,7 @@ export function renderDealerDraws(engine, visualMode) {
     grid.appendChild(wrap);
   }
 
-  const res = engine.resolveDealerDraw();
+  const res = engine.resolveDealerDraw(true);
   if (res.tiedIndices.length > 0) {
     const names = res.tiedIndices.map((i) => engine.players[i].name).join(', ');
     status.textContent = t('dealer.tie', { names });
@@ -71,9 +72,16 @@ export function renderDealerDraws(engine, visualMode) {
 
 export function renderGameTable(engine, localPlayerIndex, visualMode, onPlayCard, onReorderCard) {
   const topDiscard = engine.getTopDiscard();
-  document.getElementById('hud-round').textContent = t('game.round', { n: engine.roundNumber });
-  document.getElementById('hud-variation').textContent =
-    engine.config.variation === 'partners'
+  const isTournament = Boolean(engine.config.partnersTournament && engine.roster);
+  const assign = isTournament
+    ? getPartnersTournamentAssignment(engine.roster.length, engine.roundNumber)
+    : null;
+  document.getElementById('hud-round').textContent = isTournament
+    ? `${t('game.round', { n: engine.roundNumber })}/${assign.totalRounds}`
+    : t('game.round', { n: engine.roundNumber });
+  document.getElementById('hud-variation').textContent = isTournament
+    ? t(engine.roster.length === 8 ? 'game.varPartnersT8' : 'game.varPartnersT4', { phase: assign.phase })
+    : engine.config.variation === 'partners'
       ? t('game.varPartners')
       : engine.config.variation === 'challenge'
       ? t('game.varChallenge', { limit: engine.config.challengeLimit })
@@ -113,7 +121,9 @@ export function renderGameTable(engine, localPlayerIndex, visualMode, onPlayCard
 
   const dot = document.getElementById('hud-color-dot');
   dot.style.background = COLOR_HEX[engine.activeColor] || '#fff';
-  document.getElementById('hud-color-name').textContent = getColorLabel(engine.activeColor).toUpperCase();
+  document.getElementById('hud-color-name').textContent = engine.activeColor
+    ? getColorLabel(engine.activeColor).toUpperCase()
+    : 'WILD';
   document.getElementById('hud-direction').textContent = engine.direction === 1 ? t('game.dirCW') : t('game.dirCCW');
 
   const currentPlayer = engine.players[engine.currentPlayerIndex];
@@ -122,16 +132,27 @@ export function renderGameTable(engine, localPlayerIndex, visualMode, onPlayCard
     ? t('game.yourTurn')
     : t('game.otherTurn', { name: currentPlayer?.name || '' });
 
-  // Opponents
+  // Opponents (circular clockwise order from local player so partner sits across in 4P)
   const oppRow = document.getElementById('opponents-row');
   oppRow.innerHTML = '';
+  const isPartners = engine.config.variation === 'partners';
+  oppRow.classList.toggle('partners-layout', isPartners);
   const backSrc = getSpecialAssetPath('cardBack', visualMode);
-  engine.players.forEach((p, idx) => {
-    if (idx === localPlayerIndex) return;
+  const totalPlayers = engine.players.length;
+  const partnerIdx = (localPlayerIndex + Math.floor(totalPlayers / 2)) % totalPlayers;
+  const localTeam = engine.players[localPlayerIndex]?.team;
+
+  const buildSeat = (idx) => {
+    const p = engine.players[idx];
+    const isPartner = isPartners && idx === partnerIdx;
     const seat = document.createElement('div');
     seat.className = 'opponent-seat';
+    seat.dataset.playerIndex = String(idx);
+    if (isPartner) seat.classList.add('is-partner');
+    else if (isPartners) seat.classList.add('is-opposing-team');
     if (idx === engine.currentPlayerIndex && engine.phase === 'playing') seat.classList.add('active-turn');
     if (p.eliminated) seat.classList.add('eliminated');
+    if (p.disconnected) seat.classList.add('is-disconnected');
 
     const fanCards = p.hand
       .map((_, i) => {
@@ -143,21 +164,45 @@ export function renderGameTable(engine, localPlayerIndex, visualMode, onPlayCard
 
     seat.innerHTML = `
       <div class="seat-name">
-        ${p.name}
+        ${isPartner ? '<span class="partner-icon" title="Partner">🤝</span> ' : ''}${p.name}
+        ${p.finishedRank != null ? `<span class="badge badge-partner">#${p.finishedRank}</span>` : ''}
         ${p.isBot ? '<span class="badge badge-bot">BOT</span>' : ''}
+        ${p.disconnected ? `<span class="badge badge-disconnected">${t('game.disconnectedBot')}</span>` : ''}
         ${p.unoCalled && p.hand.length === 1 ? '<span class="badge badge-uno">UNO</span>' : ''}
       </div>
       <div class="opponent-hand-fan">${fanCards}</div>
       <div class="seat-meta">${t('game.seatMeta', { cards: p.hand.length, score: p.score })}</div>
     `;
-    oppRow.appendChild(seat);
-  });
+    return seat;
+  };
+
+  if (isPartners) {
+    const teamGroups = new Map();
+    for (let offset = 1; offset < totalPlayers; offset++) {
+      const idx = (localPlayerIndex + offset) % totalPlayers;
+      const teamKey = engine.players[idx].team ?? idx;
+      if (!teamGroups.has(teamKey)) teamGroups.set(teamKey, []);
+      teamGroups.get(teamKey).push(idx);
+    }
+    teamGroups.forEach((indices, teamKey) => {
+      const groupEl = document.createElement('div');
+      groupEl.className = `team-group ${teamKey === localTeam ? 'is-partner-group' : 'is-opposing-team'}`;
+      indices.forEach((idx) => groupEl.appendChild(buildSeat(idx)));
+      oppRow.appendChild(groupEl);
+    });
+  } else {
+    for (let offset = 1; offset < totalPlayers; offset++) {
+      const idx = (localPlayerIndex + offset) % totalPlayers;
+      oppRow.appendChild(buildSeat(idx));
+    }
+  }
 
   const activeSeat = oppRow.querySelector('.opponent-seat.active-turn');
   activeSeat?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
 
   // Local player dock
   const localPlayer = engine.players[localPlayerIndex];
+  document.querySelector('.player-dock')?.classList.toggle('is-partner-team', isPartners);
   document.getElementById('hud-player-name').textContent = localPlayer.name;
   document.getElementById('hud-player-score').textContent = String(localPlayer.score);
 

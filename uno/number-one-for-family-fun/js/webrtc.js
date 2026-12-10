@@ -42,17 +42,33 @@ export class WebRTCManager {
     return Boolean(navigator.bluetooth);
   }
 
-  async createRoom(hostName = 'Host') {
+  async createRoom(hostName = 'Host', preferredCode = null) {
     this.closeAll();
     if (typeof window === 'undefined' || !window.Peer) {
       throw new Error('PeerJS belum termuat. Periksa koneksi internet Anda.');
     }
     this.isHost = true;
 
+    let preferred = null;
+    if (preferredCode) {
+      try {
+        preferred = normalizeRoomCode(preferredCode);
+      } catch {
+        preferred = null;
+      }
+    }
+
     for (let attempt = 0; attempt < 5; attempt++) {
-      const digits = String(Math.floor(1000 + Math.random() * 9000));
-      const peerId = `${PEER_PREFIX}${digits}`;
-      const display = `UNO-${digits}`;
+      let peerId;
+      let display;
+      if (attempt === 0 && preferred) {
+        peerId = preferred.peerId;
+        display = preferred.display;
+      } else {
+        const digits = String(Math.floor(1000 + Math.random() * 9000));
+        peerId = `${PEER_PREFIX}${digits}`;
+        display = `UNO-${digits}`;
+      }
 
       try {
         const peer = await new Promise((resolve, reject) => {
