@@ -183,6 +183,8 @@ const DICT = {
       <p>Pemain boleh melakukan <strong>Reneging</strong>, yaitu tetap mengambil 1 kartu dari Tumpukan Ambil meskipun memiliki kartu yang cocok di tangan; setelah mengambil, pemain hanya diperbolehkan memainkan kartu yang baru diambil tersebut atau langsung melewati giliran. Sebelum memainkan kartu kedua terakhirnya, pemain wajib mengucapkan atau menekan tombol <strong>"UNO"</strong>. Jika lupa dan tertangkap oleh pemain lain sebelum giliran berikutnya dimulai, pemain tersebut harus mengambil 2 kartu hukuman.</p>
       <h4>Penghitungan Poin &amp; Kemenangan</h4>
       <p>Pemain pertama yang berhasil menghabiskan seluruh kartunya memenangkan ronde dan memperoleh poin dari seluruh kartu yang masih tersisa di tangan lawan. Kartu Angka bernilai sesuai angkanya (0–9 poin), Kartu Aksi (Ambil 2, Lewati, Putar Balik) bernilai 20 poin, sedangkan Kartu Bebas Warna dan Bebas Warna +4 bernilai 50 poin. Pemain pertama yang mencapai 500 poin memenangkan permainan, atau pada mode Alternatif, pemain dengan poin terendah saat ada yang mencapai 500 poin dinyatakan sebagai pemenang.</p>
+      <h4>Pintasan Keyboard (Hotkey)</h4>
+      <p>Tekan tombol <kbd>U</kbd> di keyboard untuk meneriakkan <strong>"UNO!"</strong> dengan cepat saat tombol UNO aktif di layar permainan (tidak aktif saat dialog terbuka atau sedang mengetik di kolom input).</p>
     `,
     'rules.actionsHtml': `
       <h4>Kartu Aksi</h4>
@@ -435,6 +437,8 @@ const DICT = {
       <p>Players may always <strong>Renege</strong> by drawing 1 card from the Draw pile on their turn even if they hold a playable card; after drawing, you may only play the newly drawn card or pass your turn. Before playing your second-to-last card, you must say or press <strong>"UNO"</strong>. If you forget and another player catches you before the next player starts their turn, you must draw 2 penalty cards.</p>
       <h4>Scoring &amp; Winning</h4>
       <p>The first player to empty their hand wins the round and scores points for all cards remaining in opponents' hands. Number cards are worth face value (0–9 points), Action cards (Draw 2, Skip, Reverse) are worth 20 points, and Wild / Wild Draw 4 cards are worth 50 points. The first player to reach 500 points wins the match, or in Alternative Scoring, the player with the lowest points when someone reaches 500 wins.</p>
+      <h4>Keyboard Shortcuts (Hotkeys)</h4>
+      <p>Press the <kbd>U</kbd> key to quickly call <strong>"UNO!"</strong> whenever the UNO button is active on the game screen (disabled while a dialog is open or typing in an input field).</p>
     `,
     'rules.actionsHtml': `
       <h4>Action Cards</h4>
