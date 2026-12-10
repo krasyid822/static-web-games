@@ -123,6 +123,8 @@ const DICT = {
     'mp.voteResult': 'Hasil Voting: {cards} kartu ({votes} suara)',
     'mp.micAgree': '<strong>Sepakati Mode Mikrofon "UNO!"</strong> (Wajib jika semua pemain setuju)',
     'mp.needPlayersForVar': 'Variasi ini membutuhkan tepat {n} pemain.',
+    'mp.hostDisconnected': 'Koneksi ke Tuan Rumah terputus. Masukkan kode ruang untuk bergabung kembali.',
+    'mp.roomExpired': 'Kode ruang kadaluwarsa, memperbarui...',
 
     // Dealer Selection
     'dealer.title': 'Penentuan Pembagi Kartu',
@@ -372,6 +374,8 @@ const DICT = {
     'mp.voteResult': 'Vote Result: {cards} cards ({votes} votes)',
     'mp.micAgree': '<strong>Agree on Microphone "UNO!" Mode</strong> (Required if all players agree)',
     'mp.needPlayersForVar': 'This variation requires exactly {n} players.',
+    'mp.hostDisconnected': 'Connection to Host was lost. Enter the room code to reconnect.',
+    'mp.roomExpired': 'Room code expired, refreshing...',
 
     // Dealer Selection
     'dealer.title': 'Dealer Selection',

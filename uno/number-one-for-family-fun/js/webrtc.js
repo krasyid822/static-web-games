@@ -26,29 +26,54 @@ function normalizeRoomCode(raw) {
 }
 
 export class WebRTCManager {
-  constructor({ onPeerMessage, onPeerConnected, onPeerDisconnected } = {}) {
+  constructor({ onPeerMessage, onPeerConnected, onPeerDisconnected, onRoomCodeChanged } = {}) {
     this.isHost = false;
     this.peer = null;
     this.roomCode = '';
     this.localPeerId = null;
     this.peers = new Map(); // peerId -> { conn, name, connected }
     this.hostConn = null;
+    this.hostName = 'Host';
+    this._hostingActive = false;
+    this._recreatingRoom = false;
+    this._closing = false;
+    this._reconnectTimer = null;
     this.onPeerMessage = onPeerMessage || (() => {});
     this.onPeerConnected = onPeerConnected || (() => {});
     this.onPeerDisconnected = onPeerDisconnected || (() => {});
+    this.onRoomCodeChanged = onRoomCodeChanged || (() => {});
+
+    if (typeof window !== 'undefined') {
+      const checkHostHealth = () => {
+        if (!this.isHost || !this._hostingActive || this._closing) return;
+        if (!this.peer || this.peer.destroyed) {
+          this._renewHostRoom();
+        } else if (this.peer.disconnected) {
+          try {
+            this.peer.reconnect();
+          } catch {
+            // Ignore reconnect error; fallback timer will renew
+          }
+          clearTimeout(this._reconnectTimer);
+          this._reconnectTimer = setTimeout(() => {
+            if (!this._closing && this.isHost && this._hostingActive && (!this.peer || this.peer.disconnected || this.peer.destroyed)) {
+              this._renewHostRoom();
+            }
+          }, 4000);
+        }
+      };
+      window.addEventListener('online', checkHostHealth);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') checkHostHealth();
+      });
+    }
   }
 
   static isBluetoothSupported() {
     return Boolean(navigator.bluetooth);
   }
 
-  async createRoom(hostName = 'Host', preferredCode = null) {
-    this.closeAll();
-    if (typeof window === 'undefined' || !window.Peer) {
-      throw new Error('PeerJS belum termuat. Periksa koneksi internet Anda.');
-    }
-    this.isHost = true;
-
+  async _openHostPeer(preferredCode = null) {
     let preferred = null;
     if (preferredCode) {
       try {
@@ -87,17 +112,90 @@ export class WebRTCManager {
             reject(err);
           });
         });
-
-        this.peer = peer;
-        this.roomCode = display;
-        this.peer.on('connection', (conn) => this._handleIncomingPeer(conn));
-        return { code: display, hostName };
+        return { peer, display };
       } catch (err) {
         if (err?.type === 'unavailable-id' && attempt < 4) continue;
         throw err;
       }
     }
     throw new Error('Gagal membuat kode ruang unik. Silakan coba lagi.');
+  }
+
+  _attachHostPeerListeners(peer) {
+    peer.on('connection', (conn) => this._handleIncomingPeer(conn));
+    peer.on('disconnected', () => {
+      if (this._closing || !this.isHost || !this._hostingActive || this.peer !== peer) return;
+      if (!peer.destroyed) {
+        try {
+          peer.reconnect();
+        } catch {
+          // Ignore
+        }
+      }
+      clearTimeout(this._reconnectTimer);
+      this._reconnectTimer = setTimeout(() => {
+        if (!this._closing && this.isHost && this._hostingActive && this.peer === peer && (peer.disconnected || peer.destroyed)) {
+          this._renewHostRoom();
+        }
+      }, 5000);
+    });
+    peer.on('close', () => {
+      if (this._closing || !this.isHost || !this._hostingActive || this.peer !== peer) return;
+      this._renewHostRoom();
+    });
+    peer.on('error', (err) => {
+      if (this._closing || !this.isHost || !this._hostingActive || this.peer !== peer) return;
+      const fatalTypes = ['unavailable-id', 'invalid-id', 'server-error', 'socket-error', 'socket-closed', 'network'];
+      if (fatalTypes.includes(err?.type)) {
+        this._renewHostRoom();
+      }
+    });
+  }
+
+  async _renewHostRoom() {
+    if (this._recreatingRoom || this._closing || !this.isHost || !this._hostingActive) return;
+    this._recreatingRoom = true;
+    clearTimeout(this._reconnectTimer);
+    if (this.peer) {
+      try {
+        this.peer.destroy();
+      } catch {
+        // Ignore
+      }
+      this.peer = null;
+    }
+    try {
+      const { peer, display } = await this._openHostPeer(null);
+      if (this._closing || !this.isHost) {
+        peer.destroy();
+        return;
+      }
+      this.peer = peer;
+      this.roomCode = display;
+      this._attachHostPeerListeners(peer);
+      this.onRoomCodeChanged(display);
+    } catch {
+      this.roomCode = '';
+      this.onRoomCodeChanged('');
+    } finally {
+      this._recreatingRoom = false;
+    }
+  }
+
+  async createRoom(hostName = 'Host', preferredCode = null) {
+    this.closeAll();
+    if (typeof window === 'undefined' || !window.Peer) {
+      throw new Error('PeerJS belum termuat. Periksa koneksi internet Anda.');
+    }
+    this.isHost = true;
+    this.hostName = hostName;
+    this._hostingActive = true;
+
+    const { peer, display } = await this._openHostPeer(preferredCode);
+    this.peer = peer;
+    this.roomCode = display;
+    this._attachHostPeerListeners(peer);
+    return { code: display, hostName };
   }
 
   _handleIncomingPeer(conn) {
@@ -131,6 +229,7 @@ export class WebRTCManager {
     }
     const { display, peerId: hostPeerId } = normalizeRoomCode(rawCode);
     this.isHost = false;
+    this._hostingActive = false;
     this.roomCode = display;
 
     const peer = await new Promise((resolve, reject) => {
@@ -185,11 +284,24 @@ export class WebRTCManager {
       }
       this.onPeerMessage('host', data);
     });
+    let dropped = false;
     const onDrop = () => {
+      if (dropped || this._closing) return;
+      dropped = true;
+      this.hostConn = null;
       this.onPeerDisconnected('host');
     };
     conn.on('close', onDrop);
     conn.on('error', onDrop);
+    peer.on('close', onDrop);
+    if (conn.peerConnection) {
+      conn.peerConnection.addEventListener('iceconnectionstatechange', () => {
+        const state = conn.peerConnection?.iceConnectionState;
+        if (state === 'failed' || state === 'closed') {
+          onDrop();
+        }
+      });
+    }
 
     this.onPeerConnected('host', 'Host');
     return { code: display };
@@ -217,6 +329,9 @@ export class WebRTCManager {
   }
 
   closeAll() {
+    this._closing = true;
+    clearTimeout(this._reconnectTimer);
+    this._hostingActive = false;
     for (const entry of this.peers.values()) {
       try {
         entry.conn?.close();
@@ -243,5 +358,6 @@ export class WebRTCManager {
     }
     this.roomCode = '';
     this.localPeerId = null;
+    this._closing = false;
   }
 }

@@ -17,7 +17,7 @@ import {
 import { SoundManager, MicUnoDetector } from './audio.js?v=35';
 import { UnoEngine, validatePackConfig, getPartnersTournamentAssignment, simulateParallelTableRound } from './engine.js';
 import { BotAI } from './bot.js';
-import { WebRTCManager } from './webrtc.js?v=23';
+import { WebRTCManager } from './webrtc.js?v=24';
 import { renderQRCode, isScannerSupported, startQRScanner } from './qr.js?v=20';
 import { showScreen, renderRulesTab, renderDealerDraws, renderGameTable } from './ui.js?v=33';
 
@@ -143,6 +143,22 @@ function restoreSession() {
     isMultiplayer = Boolean(saved.isMultiplayer);
     isMpHost = Boolean(saved.isMpHost);
     activeRoomCode = saved.roomCode || saved.snapshot?.roomCode || '';
+    if (isMultiplayer && !isMpHost) {
+      const lastCode = activeRoomCode;
+      engine = null;
+      isMultiplayer = false;
+      isMpHost = false;
+      activeRoomCode = '';
+      clearSession();
+      if (lastCode) {
+        showScreen('screen-mp');
+        showMpStep('mp-step-join');
+        document.getElementById('btn-mp-start')?.classList.add('hidden');
+        document.getElementById('mp-room-in').value = lastCode;
+        document.getElementById('mp-join-status').textContent = t('mp.hostDisconnected');
+      }
+      return;
+    }
     if (isMultiplayer && isMpHost) {
       engine.players.forEach((p, idx) => {
         if (idx !== localPlayerIndex && !p.isBot) {
@@ -152,15 +168,8 @@ function restoreSession() {
       if (activeRoomCode) {
         const hostName = engine.players[localPlayerIndex]?.name || 'Host';
         rtc.createRoom(hostName, activeRoomCode)
-          .then(({ code }) => {
-            activeRoomCode = code;
-            const hudRoomBtn = document.getElementById('hud-room-code');
-            if (hudRoomBtn && isMultiplayer) {
-              hudRoomBtn.textContent = code;
-              hudRoomBtn.classList.remove('hidden');
-            }
-          })
-          .catch(() => {});
+          .then(({ code }) => updateHostRoomCodeUI(code))
+          .catch(() => updateHostRoomCodeUI(''));
       }
     }
     if (engine.phase === 'dealer_draw') {
@@ -446,7 +455,60 @@ function renderMpPeerAvatars() {
 const btBtn = document.getElementById('btn-mp-bt');
 btBtn?.classList.add('hidden');
 
+function updateHostRoomCodeUI(code) {
+  activeRoomCode = code || '';
+  const codeEl = document.getElementById('mp-room-code');
+  if (codeEl) codeEl.textContent = code || '----';
+  const qrWrap = document.getElementById('mp-offer-qr-wrap');
+  const qrCanvas = document.getElementById('mp-offer-qr');
+  if (qrWrap && qrCanvas) {
+    if (code) {
+      try {
+        renderQRCode(qrCanvas, buildRoomShareUrl(code), { size: 280 });
+        qrWrap.classList.remove('hidden');
+      } catch {
+        qrWrap.classList.add('hidden');
+      }
+    } else {
+      qrWrap.classList.add('hidden');
+    }
+  }
+  const hudRoomBtn = document.getElementById('hud-room-code');
+  if (hudRoomBtn) {
+    if (isMultiplayer && code) {
+      hudRoomBtn.textContent = code;
+      hudRoomBtn.classList.remove('hidden');
+    } else {
+      hudRoomBtn.classList.add('hidden');
+    }
+  }
+  if (isMultiplayer && isMpHost && engine) {
+    saveSession();
+    broadcastState();
+  }
+}
+
+function handleGuestDisconnected() {
+  const lastCode = activeRoomCode || rtc.roomCode || '';
+  clearTimeout(botTimer);
+  micDetector.stop();
+  rtc.closeAll();
+  engine = null;
+  engineTable2 = null;
+  isMultiplayer = false;
+  isMpHost = false;
+  activeRoomCode = '';
+  clearSession();
+  document.querySelectorAll('dialog[open]').forEach((d) => d.close());
+  showScreen('screen-mp');
+  showMpStep('mp-step-join');
+  document.getElementById('btn-mp-start')?.classList.add('hidden');
+  document.getElementById('mp-room-in').value = lastCode;
+  document.getElementById('mp-join-status').textContent = t('mp.hostDisconnected');
+}
+
 const rtc = new WebRTCManager({
+  onRoomCodeChanged: (code) => updateHostRoomCodeUI(code),
   onPeerConnected: (peerId, name) => {
     renderMpPeerAvatars();
     const connectedPeers = Array.from(rtc.peers.values()).filter((p) => p.connected).length;
@@ -474,6 +536,10 @@ const rtc = new WebRTCManager({
     }
   },
   onPeerDisconnected: (peerId) => {
+    if (!rtc.isHost && peerId === 'host') {
+      handleGuestDisconnected();
+      return;
+    }
     renderMpPeerAvatars();
     const connectedPeers = Array.from(rtc.peers.values()).filter((p) => p.connected).length;
     document.getElementById('btn-mp-start').disabled = !rtc.isHost || connectedPeers < 1;
