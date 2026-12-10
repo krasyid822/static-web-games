@@ -48,6 +48,7 @@ let mpAllMicAgreed = false;
 let mpBoxSplashActive = false;
 let isWild4RevealOpen = false;
 let pendingWild4Continue = null;
+let lastAnimatedDiscardId = null;
 
 function serializeEngine(eng = engine) {
   return {
@@ -179,6 +180,7 @@ function applySnapshot(snapshot) {
   isMpHost = false;
   if (snapshot.roomCode) activeRoomCode = snapshot.roomCode;
   const prevPhase = engine?.phase || null;
+  const prevRoundNumber = engine?.roundNumber ?? 0;
   const prevDiscardId = engine?.discardPile?.[engine.discardPile.length - 1]?.id || null;
   const prevCounts = engine?.players?.map((p) => p.hand.length) || [];
 
@@ -190,7 +192,13 @@ function applySnapshot(snapshot) {
   const idx = engine.players.findIndex((p) => p.id === myPeerId);
   if (idx !== -1) localPlayerIndex = idx;
 
+  const summaryDlg = document.getElementById('dlg-round-summary');
+  if (summaryDlg?.open && engine.phase !== 'round_over' && engine.phase !== 'match_over') {
+    summaryDlg.close();
+  }
+
   if (engine.phase === 'dealer_draw') {
+    lastAnimatedDiscardId = null;
     renderDealerDraws(engine, visualMode);
     document.getElementById('btn-dealer-next').classList.add('hidden');
     const st = document.getElementById('dealer-status');
@@ -208,10 +216,6 @@ function applySnapshot(snapshot) {
     return;
   }
 
-  const summaryDlg = document.getElementById('dlg-round-summary');
-  if (summaryDlg?.open && engine.phase === 'playing') {
-    summaryDlg.close();
-  }
   const wild4Dlg = document.getElementById('dlg-wild4-challenge');
   if (wild4Dlg?.open && !isWild4RevealOpen && engine.phase !== 'awaiting_wild4_challenge') {
     wild4Dlg.close();
@@ -226,11 +230,16 @@ function applySnapshot(snapshot) {
     }).catch(() => {});
   }
 
-  if (
-    prevPhase !== 'playing' &&
-    prevPhase !== 'awaiting_first_wild_color' &&
-    (engine.phase === 'playing' || engine.phase === 'awaiting_first_wild_color')
-  ) {
+  const isNewRoundTransition =
+    (engine.phase === 'playing' || engine.phase === 'awaiting_first_wild_color') &&
+    (prevPhase === null ||
+      prevPhase === 'idle' ||
+      prevPhase === 'dealer_draw' ||
+      prevPhase === 'round_over' ||
+      prevPhase === 'match_over' ||
+      engine.roundNumber !== prevRoundNumber);
+  if (isNewRoundTransition) {
+    lastAnimatedDiscardId = null;
     renderGameTable(engine, localPlayerIndex, visualMode, handleHumanPlayCard, handleReorderCard);
     const handEl = document.getElementById('player-hand');
     if (handEl) handEl.style.visibility = 'hidden';
@@ -290,39 +299,53 @@ function applySnapshot(snapshot) {
   };
 
   let animated = false;
+  const alreadyAnimated = Boolean(newDiscard && newDiscard.id === lastAnimatedDiscardId);
   if (discardChanged && actorIdx !== -1) {
-    const fromRect = getPlayerTargetRect(actorIdx);
-    const discardRect = document.getElementById('discard-pile-stack')?.getBoundingClientRect();
-    const pose = getCardRestPose(newDiscard.id);
-    const toRect = discardRect
-      ? {
-          left: discardRect.left + pose.dx,
-          top: discardRect.top + pose.dy,
-          width: discardRect.width,
-          height: discardRect.height,
+    const skipVictim = newDiscard?.type === 'skip' ? engine._nextActiveIndex(actorIdx, 1) : null;
+    if (alreadyAnimated) {
+      announceActionCard(newDiscard, actorIdx, engine.activeColor, skipVictim);
+      if (grewIdx !== -1) {
+        const delta = engine.players[grewIdx].hand.length - (prevCounts[grewIdx] ?? 0);
+        if (delta > 0) {
+          animated = true;
+          runDrawAnimation(grewIdx, delta);
         }
-      : null;
-    if (fromRect && toRect) {
-      animated = true;
-      sound.playCard();
-      animateCardFlight({
-        imgSrc: getCardAssetPath(newDiscard, visualMode),
-        fromRect,
-        toRect,
-        targetRot: pose.rot,
-        arcHeight: 65,
-        onLand: () => {
-          announceActionCard(newDiscard, actorIdx, engine.activeColor, null);
-          if (grewIdx !== -1) {
-            const delta = engine.players[grewIdx].hand.length - (prevCounts[grewIdx] ?? 0);
-            if (delta > 0) {
-              runDrawAnimation(grewIdx, delta);
-              return;
-            }
+      }
+    } else {
+      const fromRect = getPlayerTargetRect(actorIdx);
+      const discardRect = document.getElementById('discard-pile-stack')?.getBoundingClientRect();
+      const pose = getCardRestPose(newDiscard.id);
+      const toRect = discardRect
+        ? {
+            left: discardRect.left + pose.dx,
+            top: discardRect.top + pose.dy,
+            width: discardRect.width,
+            height: discardRect.height,
           }
-          refreshTable();
-        },
-      });
+        : null;
+      if (fromRect && toRect) {
+        lastAnimatedDiscardId = newDiscard.id;
+        animated = true;
+        sound.playCard();
+        animateCardFlight({
+          imgSrc: getCardAssetPath(newDiscard, visualMode),
+          fromRect,
+          toRect,
+          targetRot: pose.rot,
+          arcHeight: 65,
+          onLand: () => {
+            announceActionCard(newDiscard, actorIdx, engine.activeColor, skipVictim);
+            if (grewIdx !== -1) {
+              const delta = engine.players[grewIdx].hand.length - (prevCounts[grewIdx] ?? 0);
+              if (delta > 0) {
+                runDrawAnimation(grewIdx, delta);
+                return;
+              }
+            }
+            refreshTable();
+          },
+        });
+      }
     }
   } else if (grewIdx !== -1) {
     const delta = engine.players[grewIdx].hand.length - (prevCounts[grewIdx] ?? 0);
@@ -1339,7 +1362,20 @@ function getPlayerTargetRect(playerIndex) {
     return document.getElementById('player-hand')?.getBoundingClientRect();
   }
   const byData = document.querySelector(`#opponents-row .opponent-seat[data-player-index="${playerIndex}"]`);
-  if (byData) return byData.getBoundingClientRect();
+  if (byData) {
+    const miniCards = byData.querySelectorAll('.opponent-hand-fan .mini-card-back');
+    if (miniCards.length > 0) {
+      const midCard = miniCards[Math.floor(miniCards.length / 2)];
+      const r = midCard.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) return r;
+    }
+    const fanEl = byData.querySelector('.opponent-hand-fan');
+    if (fanEl) {
+      const fr = fanEl.getBoundingClientRect();
+      if (fr.width > 0 && fr.height > 0) return fr;
+    }
+    return byData.getBoundingClientRect();
+  }
   const oppIndex = playerIndex > localPlayerIndex ? playerIndex - 1 : playerIndex;
   const seats = document.querySelectorAll('#opponents-row .opponent-seat');
   return seats[oppIndex]?.getBoundingClientRect();
@@ -1596,8 +1632,12 @@ function announceActionCard(card, actorIndex, chosenColor, skippedVictimIndex) {
   if (!card) return;
   if (card.type === 'skip') {
     sound.skip();
-    const targetName =
-      skippedVictimIndex != null ? engine.players[skippedVictimIndex]?.name : engine.players[actorIndex]?.name;
+    const victimIdx =
+      skippedVictimIndex ??
+      (actorIndex != null && typeof engine?._nextActiveIndex === 'function'
+        ? engine._nextActiveIndex(actorIndex, 1)
+        : null);
+    const targetName = victimIdx != null ? engine.players[victimIdx]?.name : '';
     showSideOverlay({
       title: t('overlay.skip'),
       subtitle: targetName || '',
@@ -1817,6 +1857,11 @@ function refreshTable() {
     clearTimeout(botTimer);
     showRoundSummary();
     return;
+  }
+
+  const summaryDlg = document.getElementById('dlg-round-summary');
+  if (summaryDlg?.open) {
+    summaryDlg.close();
   }
 
   if (engine.phase === 'awaiting_first_wild_color') {
@@ -2046,6 +2091,20 @@ function handleHumanPlayCard(card, cardEl = null, customRelease = null) {
   const executePlay = (chosenColor = null) => {
     if (isMultiplayer && !isMpHost) {
       rtc.sendToHost({ type: 'action', action: 'play', cardId: card.id, chosenColor });
+      lastAnimatedDiscardId = card.id;
+      if (cardEl) {
+        cardEl.style.opacity = '0';
+        cardEl.style.visibility = 'hidden';
+        cardEl.style.pointerEvents = 'none';
+      }
+      animateCardFlight({
+        imgSrc: getCardAssetPath(card, visualMode),
+        fromRect,
+        toRect: targetRect,
+        startRot,
+        targetRot,
+        arcHeight,
+      });
       return;
     }
     const draw2Victim = card.type === 'draw2' ? engine._nextActiveIndex(localPlayerIndex, 1) : null;
@@ -2455,6 +2514,7 @@ function showRoundSummary() {
 }
 
 document.getElementById('btn-next-round').addEventListener('click', () => {
+  lastAnimatedDiscardId = null;
   document.getElementById('dlg-round-summary').close();
   if (engine.phase === 'match_over') {
     engine = null;
